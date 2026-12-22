@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supermercado Ouro Fino</title>
+<meta name="claude:search" content="Site de demonstração do Supermercado Ouro Fino, mercado de bairro com duas lojas em São Paulo. A pessoa busca ofertas pela lupa, monta a sacola e manda o pedido pelo WhatsApp. Laranja e creme, com foto da fachada no topo e rodapé grafite.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,8 +45,35 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
 .icone:focus-visible,.carrinho:focus-visible{outline:3px solid var(--lar);outline-offset:2px}
 .carrinho{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--lar);color:#fff;font:700 15px Figtree,sans-serif;cursor:pointer}
 .menu svg.i{width:21px;height:21px}
-@media(max-width:1020px){.busca{display:none}nav{margin-left:auto}}
-@media(max-width:760px){nav{display:none}.conta{margin-left:auto}}
+.busca input::-webkit-search-cancel-button{display:none}
+.busca .b-x{display:none}
+.lupa{display:none}
+.lupa:active,.busca button:active{transform:scale(.97)}
+.lupa:focus-visible,.busca button:focus-visible,.a-por:focus-visible,.achados a:focus-visible{outline:3px solid var(--lar);outline-offset:2px}
+/* resultados da busca */
+.achados{position:absolute;top:100%;right:max(5vw,16px,calc((100vw - 1240px)/2 + 5vw));width:min(440px,calc(100% - 32px));max-height:min(60svh,460px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 16px 12px;box-shadow:0 20px 36px -20px rgba(60,25,5,.4)}
+.achados[hidden]{display:none}
+.achados .cont{margin:4px 0;font-size:14px;color:var(--sub)}
+.achados .item:last-child{border-bottom:0}
+.achados .item{animation:achou .22s ease-out both}
+@keyframes achou{from{opacity:0;transform:translateY(8px)}}
+.a-por{height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--lar-claro);color:#A53C05;font:700 15px Figtree,sans-serif;cursor:pointer}
+.achados .qt button{height:44px}
+.achados .nada b{display:block;font-size:16px;color:var(--ink);margin-top:8px}
+.achados .nada a{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;font-weight:700;color:#A53C05}
+@media(max-width:1020px){
+  .menu{position:relative}
+  nav{margin-left:auto}
+  .lupa{display:grid}
+  .busca{position:absolute;z-index:2;top:12px;bottom:12px;left:max(5vw,16px);right:max(5vw,16px);width:auto;height:auto;margin:0;padding:0 4px;border-radius:12px;visibility:hidden;clip-path:inset(0 var(--dir,120px) 0 var(--esq,60%) round 12px);transition:clip-path .28s cubic-bezier(.2,.7,.2,1),visibility 0s .28s}
+  .busca button{width:44px;height:44px;flex:none}
+  .busca button[type=submit]{order:-1}
+  .busca .b-x{display:grid}
+  .aberta .busca{visibility:visible;clip-path:inset(0 0 0 0 round 12px);transition:clip-path .32s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .achados{left:max(5vw,16px);right:max(5vw,16px);width:auto}
+}
+@media(max-width:760px){nav{display:none}.menu{gap:4px}.lupa{margin-left:auto}}
+@media(max-width:350px){.conta{display:none}}
 </style>
 
 <header>
@@ -60,14 +88,17 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
       <a href="#corredores">Corredores</a>
       <a href="#lojas">Nossas lojas</a>
     </nav>
-    <form class="busca" role="search" onsubmit="event.preventDefault()">
+    <form class="busca" id="busca" role="search">
       <label for="q" style="position:absolute;left:-9999px">Buscar produtos</label>
-      <input id="q" type="search" placeholder="Buscar produtos...">
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar nas ofertas">
       <button type="submit" aria-label="Buscar"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <button class="b-x" id="b-x" type="button" aria-label="Fechar busca"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </form>
+    <button class="icone lupa" id="lupa" type="button" aria-label="Buscar produtos" aria-expanded="false" aria-controls="busca"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <button class="icone conta" type="button" aria-label="Minha conta"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
     <button class="carrinho" type="button" aria-label="Sacola, 0 itens"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 4h2l2.2 11h11l2-8H6.3"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span id="qtd">0</span></button>
   </div>
+  <div class="achados" id="achados" role="region" aria-label="Resultado da busca" hidden></div>
 </header>
 
 <style>
@@ -391,16 +422,19 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
 .lb1:focus-visible,.lb2:focus-visible,.rod a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 @media(max-width:760px){.duas-lojas{grid-template-columns:1fr}}
 
-.rod{background:var(--lar);color:#fff;padding:clamp(40px,5vw,64px) max(5vw,16px) 24px}
+.rod{background:#282624;color:#F5F2EF;padding:clamp(40px,5vw,64px) max(5vw,16px) 24px}
 .rod-in{max-width:1240px;margin:auto;display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:28px}
-.rod .marca b{color:#fff}.rod .marca b span{color:#FFE1C9}
-.rod p{margin:12px 0 0;color:#FFE9DA;max-width:30ch;font-size:15px}
+.rod .marca b{color:#fff}.rod .marca b span{color:#FF9152}
+.rod p{margin:12px 0 0;color:#C6C0BA;max-width:30ch;font-size:15px}
 .rod h4{margin:4px 0 12px;font:800 16px Archivo,sans-serif}
 .rod ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
-.rod ul a{color:#FFF3EA;text-decoration:none}.rod ul a:hover{text-decoration:underline}
+.rod ul{color:#C6C0BA}.rod ul a{color:inherit;display:inline-block;padding:4px 0;text-decoration:none}.rod ul a:hover{text-decoration:underline}
 .pags{display:flex;flex-wrap:wrap;gap:8px}
-.pags span{padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.16);font:700 13.5px Figtree,sans-serif}
-.rod-pe{max-width:1240px;margin:36px auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.3);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:#FFE1C9}
+.pags span{padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.08);font:700 13.5px Figtree,sans-serif}
+.rod-pe{max-width:1240px;margin:36px auto 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:#C6C0BA}
+.rod a:focus-visible{outline-color:#fff}
+.rod-demo{color:#C6C0BA;line-height:1.55}.rod-demo strong{color:#F5F2EF}
+.rod-demo a{display:inline-block;padding:8px 16px 8px 0;color:#F5F2EF;text-underline-offset:4px}
 @media(max-width:900px){.rod-in{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.rod-in{grid-template-columns:1fr}}
 </style>
@@ -448,7 +482,7 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
   <div class="rod-in">
     <div>
       <a class="marca" href="#inicio" aria-label="Supermercado Ouro Fino, voltar ao início">
-        <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M7 12h20l-1.8 16.2a2 2 0 0 1-2 1.8H10.8a2 2 0 0 1-2-1.8z" fill="#fff"/><path d="M12.5 14V9.5a4.5 4.5 0 0 1 9 0V14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M17 17.5c3.2 0 5 2 5 4.6S20.2 26.5 17 26.5c0-3 1.6-5 4-6.2" fill="none" stroke="#F2661B" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 34 34" aria-hidden="true"><path d="M7 12h20l-1.8 16.2a2 2 0 0 1-2 1.8H10.8a2 2 0 0 1-2-1.8z" fill="#F2661B"/><path d="M12.5 14V9.5a4.5 4.5 0 0 1 9 0V14" fill="none" stroke="#F2661B" stroke-width="2.4" stroke-linecap="round"/><path d="M17 17.5c3.2 0 5 2 5 4.6S20.2 26.5 17 26.5c0-3 1.6-5 4-6.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
         <b>Ouro <span>Fino</span></b>
       </a>
       <p>Supermercado de bairro no Jardim Castelo e no Parque Penha, zona leste de São Paulo.</p>
@@ -458,6 +492,8 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
     <div><h4>Formas de pagamento</h4><div class="pags"><span>Pix</span><span>Débito</span><span>Crédito</span><span>Dinheiro</span></div></div>
   </div>
   <div class="rod-pe"><span>© 2026 Supermercado Ouro Fino</span><span>Preços de exemplo · Fotos: Unsplash e Freepik</span></div>
+  <div class="rod-pe rod-demo" style="margin-top:20px"><div><strong>Site de demonstração.</strong> Criado pela <strong>Vértice Digital</strong>, em São Paulo.<br>
+    <a href="https://wa.me/5511942547938" target="_blank" rel="noopener">WhatsApp 11 94254-7938</a><a href="https://www.instagram.com/vertice.digital.sp/" target="_blank" rel="noopener">@vertice.digital.sp</a><a href="https://verticedigitalsp.com.br" target="_blank" rel="noopener">verticedigitalsp.com.br</a></div></div>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -602,6 +638,52 @@ nav a:hover,nav a:focus-visible{color:var(--lar);outline:none}
   const atualizaAntigo=atualiza;
   atualiza=function(id){atualizaAntigo(id);salva()};
   qtd.textContent=total();cart.setAttribute('aria-label',`Sacola, ${total()} itens`);desenha();
+
+  // ===== busca que abre =====
+  const topo=document.querySelector('header'),busca=document.getElementById('busca'),campo=document.getElementById('q'),lupa=document.getElementById('lupa'),achados=document.getElementById('achados');
+  const limpa=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const setores={horti:'hortifruti fruta verdura legume',acougue:'acougue carne',mercearia:'mercearia'};
+  function busco(){
+    const q=limpa(campo.value);
+    achados.hidden=!q;
+    if(!q){achados.textContent='';return}
+    const ok=ofertas.filter(o=>limpa(`${o.n} ${setores[o.c]}`).includes(q));
+    if(!ok.length){
+      achados.innerHTML='<div class="nada" role="status"><b></b>Pergunte à loja se tem na prateleira.<br><a target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>';
+      const nome=campo.value.trim();
+      achados.querySelector('b').textContent=`“${nome}” não está nas ofertas da semana.`;
+      achados.querySelector('a').href=(WHATS?`https://wa.me/${WHATS}`:'https://wa.me/')+'?text='+encodeURIComponent(`Oi! Vi o site do Ouro Fino. Vocês têm ${nome}?`);
+      return;
+    }
+    achados.innerHTML=`<p class="cont" role="status">${ok.length} ${ok.length===1?'oferta encontrada':'ofertas encontradas'}</p>`+ok.map(o=>{const n=sacola[o.id]||0;
+      return `<div class="item"><div class="mini"><img src="${o.img}" alt=""></div><div><b>${o.n}</b><small>${o.u}</small><span class="vl">${brl(o.p)}</span></div>`+(n?`<div class="qt"><button type="button" data-b-menos="${o.id}" aria-label="Tirar uma ${o.n}">−</button><span>${n}</span><button type="button" data-b-mais="${o.id}" aria-label="Pôr mais uma ${o.n}">+</button></div>`:`<button class="a-por" type="button" data-b-mais="${o.id}" aria-label="Pôr ${o.n} na sacola">Pôr</button>`)+'</div>'}).join('');
+  }
+  function abreBusca(){
+    const m=busca.getBoundingClientRect(),l=lupa.getBoundingClientRect();
+    busca.style.setProperty('--esq',(l.left-m.left)+'px');busca.style.setProperty('--dir',(m.right-l.right)+'px');
+    void busca.offsetWidth;
+    topo.classList.add('aberta');lupa.setAttribute('aria-expanded','true');
+    void busca.offsetWidth;campo.focus({preventScroll:true});
+  }
+  function fechaBusca(foco){
+    const estava=topo.classList.contains('aberta');
+    topo.classList.remove('aberta');lupa.setAttribute('aria-expanded','false');
+    campo.value='';busco();if(foco&&estava)lupa.focus({preventScroll:true});
+  }
+  lupa.addEventListener('click',abreBusca);
+  document.getElementById('b-x').addEventListener('click',()=>fechaBusca(true));
+  campo.addEventListener('input',busco);
+  busca.addEventListener('submit',e=>{e.preventDefault();campo.blur()});
+  topo.addEventListener('keydown',e=>{if(e.key==='Escape')fechaBusca(true)});
+  document.addEventListener('click',e=>{const c=e.composedPath();if(!c.includes(busca)&&!c.includes(achados)&&!c.includes(lupa)&&!c.includes(toast))fechaBusca()});
+  achados.addEventListener('click',e=>{
+    const m=e.target.closest('[data-b-mais]'),n=e.target.closest('[data-b-menos]');if(!m&&!n)return;
+    const id=(m?m.dataset.bMais:n.dataset.bMenos),novo=!sacola[id];
+    sacola[id]=(sacola[id]||0)+(m?1:-1);if(sacola[id]<=0)delete sacola[id];
+    atualiza(id);busco();
+    if(novo)avisa(`${ofertas.find(o=>o.id===id).n} foi para a sacola`);
+    const f=achados.querySelector(n&&sacola[id]?`[data-b-menos="${id}"]`:`[data-b-mais="${id}"]`);f&&f.focus({preventScroll:true});
+  });
 
   // ===== lojas (parte 5) =====
   document.querySelectorAll('.loja .st').forEach((el,i)=>{const st=situacao(LOJAS[i]);el.textContent=st.t;el.classList.add(st.ab?'ab':'fe')});

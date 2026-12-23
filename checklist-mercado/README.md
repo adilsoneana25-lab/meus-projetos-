@@ -7,7 +7,7 @@ Checklist de abertura e fechamento para a equipe marcar pelo celular. Cada item 
 - Mostra quantas tarefas faltam e quanto tempo resta até o prazo.
 - O fechamento avisa o que ficou da abertura, e a abertura avisa o que ficou do último fechamento.
 - Um botão monta a mensagem de pendências para enviar no WhatsApp.
-- As telas abertas se atualizam sozinhas a cada 10 segundos.
+- As telas abertas se atualizam sozinhas a cada 20 segundos.
 
 O sistema não envia notificação com o celular fechado.
 
@@ -41,7 +41,7 @@ Pare o sistema e copie a pasta `dados/` inteira.
 - Só dá para marcar no dia; dias anteriores são só para consulta.
 - Só quem marcou, ou um gerente, pode desmarcar.
 - Tarefa removida continua aparecendo nos dias anteriores. Texto editado muda também nos dias anteriores.
-- Cinco senhas erradas bloqueiam a pessoa por 15 minutos. Gerente pode criar uma senha nova.
+- Cinco senhas erradas bloqueiam a pessoa por 15 minutos; se continuar, por 1 hora e depois 24 horas. Gerente pode criar uma senha nova.
 
 ## Fontes das tarefas
 

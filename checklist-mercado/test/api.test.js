@@ -1,10 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { criarApp } from '../server.js';
+
+// Com TESTE_PG=postgres://... os mesmos testes rodam no Postgres, como na nuvem (apaga o esquema "checklist" desse banco).
+async function bancoPg(t) {
+  const { default: postgres } = await import('postgres');
+  const { bancoPostgres, OPCOES } = await import('../nuvem/banco-postgres.js');
+  const sql = postgres(process.env.TESTE_PG, { ...OPCOES, onnotice() {} });
+  t.after(() => sql.end());
+  await sql.unsafe('DROP SCHEMA IF EXISTS checklist CASCADE; CREATE SCHEMA checklist; SET search_path=checklist;' + fs.readFileSync(new URL('../esquema.sql', import.meta.url), 'utf8'));
+  return bancoPostgres(sql);
+}
 
 async function montar(t, inicio = '2026-03-10T10:00:00Z') { // 07:00 em São Paulo, terça-feira
   const rel = { agora: new Date(inicio) };
-  const app = criarApp({ agora: () => rel.agora, codigo: '123456' });
+  const app = criarApp({ agora: () => rel.agora, codigo: '123456', ...(process.env.TESTE_PG ? { db: await bancoPg(t) } : {}) });
   await new Promise(r => app.servidor.listen(0, r));
   t.after(() => { app.servidor.closeAllConnections(); app.servidor.close(); });
   const base = `http://localhost:${app.servidor.address().port}/api/`;
@@ -76,4 +87,31 @@ test('acessos protegidos', async t => {
   assert.equal((await x('POST', 'entrar', { nome: 'Ana', pin: '4321' })).status, 200);
   await gerente('DELETE', `equipe/${id}`, {});
   assert.equal((await x('GET', 'estado')).status, 401);
+});
+
+test('tentativas simultâneas não furam o bloqueio, que acaba sozinho', async t => {
+  const { rel, cliente, novo } = await montar(t);
+  await novo('Ana');
+  const x = cliente();
+  const r = await Promise.all(Array.from({ length: 20 }, () => x('POST', 'entrar', { nome: 'Ana', pin: '0000' })));
+  assert.equal(r.filter(i => i.status === 401).length, 5);
+  assert.equal(r.filter(i => i.status === 429).length, 15);
+  rel.agora = new Date(rel.agora.getTime() + 16 * 60000);
+  assert.equal((await x('POST', 'entrar', { nome: 'Ana', pin: '1234' })).status, 200);
+});
+
+test('histórico só para gerente e código de instalação nunca vaza', async t => {
+  const { gerente, novo } = await montar(t);
+  const ana = await novo('Ana'), e = await dia(ana, '?turno=abertura');
+  await ana('POST', 'marcar', { id: e.tarefas[0].id, data: e.hoje, feito: true });
+  assert.equal((await ana('GET', 'historico')).status, 403);
+  const [l] = (await gerente('GET', 'historico')).j;
+  assert.deepEqual([l.data, l.hora, l.nome], ['2026-03-10', '07:00', 'Ana']);
+  assert.deepEqual(Object.keys(e.config).sort(), ['dias', 'limite_abertura', 'limite_fechamento', 'loja']);
+});
+
+test('nome repetido é recusado', async t => {
+  const { gerente, novo } = await montar(t);
+  await novo('José');
+  assert.equal((await gerente('POST', 'equipe', { nome: 'jose', pin: '1234' })).status, 409);
 });

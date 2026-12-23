@@ -59,7 +59,7 @@ async function iniciar() {
   if (i.logado) { tela = 'lista'; return atualizar(); }
   const moldura = (titulo, sub, ...f) => app.replaceChildren(h('div.entrada', {}, h('header', {}, h('h1.placar', {}, titulo), h('p.prazo', {}, sub)), ...f));
   if (!i.instalado) return moldura('Configurar o checklist', 'Só na primeira vez.', formulario([
-    campo('Código de instalação', { name: 'codigo', inputmode: 'numeric', autocomplete: 'off' }, 'Aparece na janela onde o sistema foi iniciado.'),
+    campo('Código de instalação', { name: 'codigo', inputmode: 'numeric', autocomplete: 'off' }, 'Você recebeu este código ao instalar o sistema.'),
     campo('Nome do mercado', { name: 'loja', maxlength: 60 }),
     campo('Seu nome (gerente)', { name: 'nome', maxlength: 40, autocomplete: 'username' }),
     senha('Crie sua senha', true, 'De 6 a 10 números.'),
@@ -142,6 +142,18 @@ async function marcar(t) {
   await atualizar();
 }
 
+// Planilha com tudo o que já foi marcado (abre no Excel e no Google Planilhas).
+async function baixarHistorico() {
+  try {
+    const linhas = await api('GET', 'historico');
+    const cel = v => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+    const csv = [['Data', 'Hora', 'Lista', 'Setor', 'Tarefa', 'Quem fez'], ...linhas.map(l => [l.data, l.hora, NOMES[l.turno], l.setor, l.texto, l.nome])].map(l => l.map(cel).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+    h('a', { href: url, download: `checklist-${s.hoje}.csv` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { tratar(e); }
+}
+
 let editando = null, filtro = 'abertura';
 async function desenharGerencia() {
   let equipe;
@@ -181,9 +193,10 @@ async function desenharGerencia() {
       campo('Nome do mercado', { name: 'loja', maxlength: 60, value: c.loja }),
       h('div.dupla', {}, campo('Prazo da abertura', { name: 'limite_abertura', type: 'time', value: c.limite_abertura }), campo('Prazo do fechamento', { name: 'limite_fechamento', type: 'time', value: c.limite_fechamento })),
       h('fieldset', {}, h('legend', {}, 'Dias em que a loja abre'), h('div.semana', {}, SEMANA.map((d, i) => h('label.check', {}, h('input', { type: 'checkbox', name: 'd' + i, checked: c.dias.includes(i) }), d)))),
-    ], 'Salvar horários', async d => { await api('PUT', 'config', { ...d, dias: SEMANA.map((_, i) => i).filter(i => d['d' + i]) }); await feito('Horários salvos.'); }))))));
+    ], 'Salvar horários', async d => { await api('PUT', 'config', { ...d, dias: SEMANA.map((_, i) => i).filter(i => d['d' + i]) }); await feito('Horários salvos.'); }))),
+    h('section.secao', {}, h('h2', {}, 'Histórico'), h('p.nota', {}, 'Planilha com tudo o que já foi marcado, quem fez e a hora. Baixe de vez em quando para ter uma cópia.'), h('button.btn', { onclick: baixarHistorico }, 'Baixar planilha')))));
 }
 
-setInterval(() => { if (s && tela === 'lista' && !document.hidden) atualizar(true); }, 10000);
+setInterval(() => { if (s && tela === 'lista' && !document.hidden) atualizar(true); }, 20000);
 document.addEventListener('visibilitychange', () => { if (s && tela === 'lista' && !document.hidden) atualizar(true); });
 iniciar();

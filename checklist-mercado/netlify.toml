@@ -1,0 +1,16 @@
+[build]
+  publish = "public"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://iojnkmhklpuiiugkvpuu.supabase.co/functions/v1/checklist/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Cache-Control = "no-cache"
+    X-Robots-Tag = "noindex"

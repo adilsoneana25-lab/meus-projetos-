@@ -4,9 +4,14 @@
   "private": true,
   "description": "Checklist de abertura e fechamento de mercado para a equipe usar no celular",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "devDependencies": {
+    "postgres": "3.4.7"
   }
 }

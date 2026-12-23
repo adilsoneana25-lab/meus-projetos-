@@ -71,15 +71,17 @@ async function iniciar() {
   h('p.nota', {}, 'Esqueceu a senha? O gerente cria uma nova em Gerenciar.'));
 }
 
-async function atualizar(silencioso) {
-  const n = ++pedido;
+async function atualizar(silencioso, semTravar) {
+  const n = ++pedido, main = document.querySelector('main');
+  // Enquanto a outra lista carrega, não deixa tocar na que ainda está na tela.
+  if (main && !silencioso && !semTravar) main.inert = true;
   try {
     const novo = await api('GET', `estado?${new URLSearchParams({ data, turno })}`);
     if (n !== pedido) return; // chegou uma resposta mais nova
     const mudou = JSON.stringify(novo) !== JSON.stringify(s);
     s = novo; turno = s.turno;
     if (tela === 'lista' && (mudou || !silencioso)) desenharLista();
-  } catch (e) { if (!silencioso || e.status === 401) { if (n === pedido) tratar(e); } }
+  } catch (e) { if (!silencioso || e.status === 401) { if (n === pedido) { if (main) main.inert = false; tratar(e); } } }
 }
 
 function topo(...f) {
@@ -106,7 +108,7 @@ function desenharLista() {
   const aberto = document.querySelector('details')?.open;
 
   const porSetor = Map.groupBy ? Map.groupBy(s.tarefas, t => t.setor) : s.tarefas.reduce((m, t) => m.set(t.setor, [...(m.get(t.setor) || []), t]), new Map());
-  const cartao = t => h('li', {}, h(`button.tarefa${t.quando ? '.feita' : ''}`, { 'aria-pressed': String(!!t.quando), 'data-id': t.id, disabled: !ehHoje, onclick: () => marcar(t) },
+  const cartao = t => h('li', {}, h(`button.tarefa${t.quando ? '.feita' : ''}`, { 'aria-pressed': String(!!t.quando), 'data-id': t.id, disabled: !ehHoje, onclick: ev => marcar(t, ev.currentTarget) },
     h('span.marca', { 'aria-hidden': 'true' }, icone()),
     h('span', {}, h('b', {}, t.texto), t.quando ? h('small', {}, `${t.quem}, às ${t.hora}`) : t.dica && h('small', {}, t.dica))));
 
@@ -135,11 +137,12 @@ function desenharLista() {
   if (foco) app.querySelector(`[data-id="${foco}"]`)?.focus({ preventScroll: true });
 }
 
-async function marcar(t) {
+async function marcar(t, botao) {
   if (t.quando && !confirm(`Desmarcar "${t.texto}"?`)) return;
+  botao.disabled = true; botao.setAttribute('aria-busy', 'true');
   try { await api('POST', 'marcar', { id: t.id, data: s.data, feito: !t.quando }); }
-  catch (e) { if (e.status === 409) data = ''; tratar(e); if (e.status === 401 || !e.status) return; }
-  await atualizar();
+  catch (e) { if (e.status === 409) data = ''; tratar(e); botao.disabled = false; botao.removeAttribute('aria-busy'); if (e.status === 401 || !e.status) return; }
+  await atualizar(false, true);
 }
 
 // Planilha com tudo o que já foi marcado (abre no Excel e no Google Planilhas).

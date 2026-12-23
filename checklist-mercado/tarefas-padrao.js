@@ -1,0 +1,40 @@
+// Lista inicial. Depois de instalado, o gerente edita tudo pela tela "Gerenciar".
+// [turno, setor, tarefa, dica]
+export const SETORES = ['Segurança', 'Caixa', 'Salão', 'Recebimento e depósito', 'Estoque', 'Limpeza'];
+
+export const TAREFAS_PADRAO = [
+  ['abertura', 'Segurança', 'Desativar o alarme e verificar sinais de arrombamento', 'Portas, janelas e fundos. Se houver sinal, não entre e chame a polícia.'],
+  ['abertura', 'Segurança', 'Destrancar e desobstruir as saídas de emergência', 'NR-23: não podem ficar trancadas à chave nem obstruídas durante o trabalho.'],
+  ['abertura', 'Segurança', 'Conferir se os extintores estão no lugar e com acesso livre', ''],
+  ['abertura', 'Segurança', 'Ligar luzes e conferir se as câmeras estão gravando', ''],
+  ['abertura', 'Caixa', 'Conferir o fundo de troco de cada caixa', 'Conte junto com o operador antes de liberar o caixa.'],
+  ['abertura', 'Caixa', 'Testar sistema, impressora, leitor e maquininhas', 'Confira também a internet e a bobina de papel.'],
+  ['abertura', 'Caixa', 'Repor sacolas e bobinas nos caixas', ''],
+  ['abertura', 'Salão', 'Repor gôndolas e puxar os produtos para a frente', ''],
+  ['abertura', 'Salão', 'Retirar produtos vencidos ou com embalagem danificada', ''],
+  ['abertura', 'Salão', 'Conferir etiquetas de preço e cartazes de oferta', 'O preço da gôndola precisa bater com o do caixa.'],
+  ['abertura', 'Salão', 'Verificar se geladeiras e freezers estão funcionando', ''],
+  ['abertura', 'Recebimento e depósito', 'Deixar a área de recebimento limpa e livre', 'RDC 216, 4.7.2: receber em área protegida e limpa.'],
+  ['abertura', 'Recebimento e depósito', 'Conferir as entregas previstas para o dia', ''],
+  ['abertura', 'Recebimento e depósito', 'Testar balança, carrinhos e paleteira', ''],
+  ['abertura', 'Estoque', 'Separar os produtos que vencem primeiro para repor antes', ''],
+  ['abertura', 'Limpeza', 'Limpar entrada, corredores e caixas', 'Piso molhado precisa de placa de aviso.'],
+  ['abertura', 'Limpeza', 'Limpar banheiros e repor papel e sabonete', ''],
+
+  ['fechamento', 'Caixa', 'Fechar cada caixa e conferir os valores com o sistema', 'Dinheiro, cartão e Pix. Anote qualquer diferença.'],
+  ['fechamento', 'Caixa', 'Guardar o dinheiro no cofre e separar o troco de amanhã', ''],
+  ['fechamento', 'Salão', 'Recolher produtos deixados fora do lugar', 'Comece pelos refrigerados e congelados.'],
+  ['fechamento', 'Salão', 'Fechar as portas de geladeiras e freezers e conferir se estão ligados', ''],
+  ['fechamento', 'Salão', 'Anotar os produtos em falta para reposição', ''],
+  ['fechamento', 'Recebimento e depósito', 'Guardar toda a mercadoria recebida no dia', 'Nada de perecível fora da refrigeração.'],
+  ['fechamento', 'Recebimento e depósito', 'Separar e identificar produtos vencidos, avariados ou para devolução', 'RDC 216, 4.7.4: identificar e guardar separado dos demais.'],
+  ['fechamento', 'Recebimento e depósito', 'Conferir se as notas fiscais do dia foram lançadas', ''],
+  ['fechamento', 'Recebimento e depósito', 'Trancar o portão de carga', ''],
+  ['fechamento', 'Estoque', 'Conferir se não há mercadoria direto no chão', 'RDC 216, 4.7.6: usar paletes, estrados ou prateleiras.'],
+  ['fechamento', 'Estoque', 'Conferir se a câmara fria está ligada e bem fechada', ''],
+  ['fechamento', 'Limpeza', 'Limpar o piso, os caixas e o depósito', ''],
+  ['fechamento', 'Limpeza', 'Retirar o lixo e fechar as lixeiras', ''],
+  ['fechamento', 'Segurança', 'Verificar se não ficou ninguém na loja, nos banheiros e no depósito', ''],
+  ['fechamento', 'Segurança', 'Desligar luzes e equipamentos que não ficam ligados à noite', 'Nunca desligue refrigeração e câmeras.'],
+  ['fechamento', 'Segurança', 'Trancar portas e janelas e ativar o alarme', 'Última tarefa, depois que todos saírem.'],
+];

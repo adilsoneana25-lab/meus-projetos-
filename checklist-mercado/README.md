@@ -11,7 +11,7 @@ Checklist de abertura e fechamento para a equipe marcar pelo celular. Cada item 
 
 O sistema não envia notificação com o celular fechado.
 
-## Como ligar
+## Como ligar no computador da loja
 
 1. Instale o [Node.js](https://nodejs.org) 22.13 ou mais novo no computador da loja.
 2. Abra o terminal nesta pasta e rode `npm start`. Não há mais nada para instalar.
@@ -21,9 +21,19 @@ O sistema não envia notificação com o celular fechado.
 
 O computador precisa ficar ligado. Se o celular não abrir, libere o Node.js no firewall do computador.
 
-## Usar pela internet
+## Versão na internet
 
-Precisa de uma hospedagem que rode Node.js e **guarde arquivos em disco** (Vercel e Netlify não servem). Use sempre HTTPS.
+No ar em https://checklist-mercado-lista.netlify.app
+
+- **Netlify** serve a pasta `public/` e encaminha `/api/*` para o Supabase (`netlify.toml`).
+- **Supabase** roda `nuvem/funcao.ts` (Edge Function `checklist`) e guarda os dados no esquema `checklist`.
+- As regras estão em `nucleo.js`, o mesmo arquivo usado no computador da loja.
+
+A Edge Function importa o código deste repositório fixado em um commit. Depois de mudar `nucleo.js`, `tarefas-padrao.js` ou `nuvem/`, publique a função de novo apontando para o commit novo. Depois de mudar `public/`, publique o site no Netlify.
+
+O plano gratuito do Supabase não tem backup diário e pode pausar projetos parados. Em **Gerenciar > Histórico**, baixe a planilha de vez em quando.
+
+## Opções do servidor próprio
 
 | Variável | Para quê | Padrão |
 |---|---|---|
@@ -33,7 +43,7 @@ Precisa de uma hospedagem que rode Node.js e **guarde arquivos em disco** (Verce
 
 ## Backup
 
-Pare o sistema e copie a pasta `dados/` inteira.
+No computador da loja, pare o sistema e copie a pasta `dados/` inteira.
 
 ## Regras
 
@@ -52,4 +62,4 @@ As demais tarefas são rotina comum de loja, sem norma específica. Revise com s
 
 ## Testes
 
-`npm test`
+`npm test` usa SQLite. Para testar também com Postgres: `npm install` e `TESTE_PG=postgres://... npm test` (apaga o esquema `checklist` do banco indicado).

@@ -76,6 +76,10 @@ pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
 pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
 adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main >/dev/null; sleep 5; tocar 'text="Use without an account"' 5; p=$(ponto 'text="No thanks"|text="Got it"'); [ -n "$p" ] && adb shell input tap $p; sleep 2; abrir
 pedir "abre pelo chrome o site do promptmotion" 10; frente com.android.chrome "abre o promptmotion no Chrome"; ver "endereço do promptmotion" 'prompt-motion.com'; foto prompt; abrir
+pedir "procura pizzaria no maps" 9; frente com.google.android.apps.maps "busca no Maps"; foto maps; abrir
+pedir "procura barbearia no youtube" 9; frente com.google.android.youtube "busca no YouTube"; foto youtube; abrir
+pedir "waze para avenida paulista"; ver "avisa que falta o Waze" "Waze não está instalado"
+pedir "abre calender" 5; frente com.google.android.calendar "nome com letra errada"; abrir
 pedir "abre magazine luiza no chrome" 8; frente com.android.chrome "site desconhecido vai para a pesquisa"; ver "pesquisa o nome" 'magazine'; abrir
 else
 abrir; pedir "abre apple" 9; memoria antes
@@ -95,5 +99,5 @@ pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; slee
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in maps youtube prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

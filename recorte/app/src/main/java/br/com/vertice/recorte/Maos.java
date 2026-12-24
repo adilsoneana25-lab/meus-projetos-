@@ -256,6 +256,7 @@ final class Maos {
                         })));
             else if (SystemClock.elapsedRealtime() < limite && toques < 4) depois(t.equals("rolou") ? 700 : 400, deNovo);
             else if (t.equals("coberto")) falhar("Tem um aviso na frente do site, talvez o de cookies. Feche ele e peça de novo.");
+            else if (carregando.test(w)) falhar("O site está demorando para carregar. Espere um pouco e peça de novo.");
             else falhar("Não achei a busca neste site.", "Usar o Google", noGoogle);
         });
     }
@@ -315,9 +316,9 @@ final class Maos {
             String t = p.optString("t", "nada");
             if (t.equals("ok")) { ouvinte.passo("Tocando em “" + texto + "”"); tocarNoSite(w, p, () -> esperarSite(w, fim)); }
             else if (t.equals("perigo")) falhar("Nesse botão eu não toco, porque ele paga, confirma ou apaga. Toque você.");
-            else if (vez < 5) depois(t.equals("rolou") ? 800 : 400, () -> acharAlvo(w, texto, vez + 1, fim));
+            else if (vez < 5 || carregando.test(w) && vez < 20) depois(t.equals("rolou") ? 800 : 400, () -> acharAlvo(w, texto, vez + 1, fim));
             else if (t.equals("coberto")) falhar("Tem um aviso na frente de “" + texto + "”. Feche ele e peça de novo.");
-            else falhar("Não achei “" + texto + "” nesta página.");
+            else falhar(carregando.test(w) ? "O site está demorando para carregar. Espere um pouco e peça de novo." : "Não achei “" + texto + "” nesta página.");
         });
     }
 

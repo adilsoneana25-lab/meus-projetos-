@@ -69,6 +69,28 @@ public class Testes {
         igual(Comando.ler("abre o chrome no site do promptmotion"), "[ABRIR:promptmotion@chrome]");
         igual(Comando.ler("abre o chrome e o waze"), "[ABRIR:chrome, ABRIR:waze]");
         igual(Comando.ler("abre no chrome a natura e fecha apple"), "[ABRIR:natura@chrome, FECHAR:apple]");
+        String[][] lugares = {
+            {"waze para Avenida Paulista 1000", "WAZE ROTA Avenida Paulista 1000", "https://waze.com/ul?q=Avenida%20Paulista%201000&navigate=yes"},
+            {"abre o waze para casa", "WAZE ROTA casa", "https://waze.com/ul?favorite=home&navigate=yes"},
+            {"abre o waze e vai pro trabalho", "WAZE ROTA trabalho", "https://waze.com/ul?favorite=work&navigate=yes"},
+            {"me leva para o Parque Ibirapuera", "WAZE ROTA o Parque Ibirapuera", null},
+            {"me leva pra Rua Augusta pelo maps", "MAPS ROTA Rua Augusta", "https://www.google.com/maps/dir/?api=1&destination=Rua%20Augusta"},
+            {"vai para Santos no waze", "WAZE ROTA Santos", null},
+            {"procura pizzaria no maps", "MAPS BUSCA pizzaria", null},
+            {"toca Djavan no Spotify", "SPOTIFY BUSCA Djavan", "spotify:search:Djavan"},
+            {"abre o spotify e procura Racionais", "SPOTIFY BUSCA Racionais", null},
+            {"procura site de barbearia no youtube", "YOUTUBE BUSCA site de barbearia", null},
+            {"abre o perfil @vertice.digital.sp no instagram", "INSTAGRAM PERFIL @vertice.digital.sp", "https://www.instagram.com/vertice.digital.sp/"},
+            {"abre o perfil da natura no insta", "INSTAGRAM PERFIL natura", null},
+            {"procura barbearia no tik tok", "TIKTOK BUSCA barbearia", "https://www.tiktok.com/search?q=barbearia"},
+        };
+        for (String[] l : lugares) { igual(Lugar.ler(l[0]), l[1]); if (l[2] != null) igual(Lugar.ler(l[0]).link(), l[2]); }
+        for (String s : new String[]{"abre o waze", "abre maps, waze e o spotify", "abre apple e natura", "entra na natura e procura perfume", "pesquisa mapa de sao paulo", "toca em Comprar", "procura batom no site", "volta pra natura", "abre o instagram", "vai pra apple", "vai para a natura"})
+            igual(Lugar.ler(s), null);
+        List<String> meus = Arrays.asList("TikTok", "EaD Unifatecie", "Daxus", "Claude", "Claude Duet", "Facebook", "Instagram", "WhatsApp");
+        String[][] pedidos = {{"tiktok", "[0]"}, {"tik tok", "[0]"}, {"unifaticie", "[1]"}, {"ead unifaticie", "[1]"}, {"faculdade", "[1]"}, {"daxus", "[2]"}, {"daxos", "[2]"},
+            {"claude", "[3]"}, {"claude duet", "[4]"}, {"face", "[5]"}, {"insta", "[6]"}, {"zap", "[7]"}, {"banco", "[]"}};
+        for (String[] q : pedidos) igual(Comando.acharApp(q[0], meus), q[1]);
         igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");

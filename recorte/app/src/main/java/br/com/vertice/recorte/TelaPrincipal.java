@@ -205,9 +205,27 @@ public class TelaPrincipal extends Activity {
     private void executar(String texto) {
         if (ocupado) { espere(); return; }
         esconderAviso();
+        Lugar lugar = Lugar.ler(texto);
+        if (lugar != null) { irAoLugar(lugar); return; }
         List<Comando> lista = Comando.ler(texto);
         if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, entra, pesquisa, toca, rola, print ou fecha."); return; }
         rodar(new ArrayDeque<>(lista), texto, new ArrayList<>());
+    }
+
+    /** Abre outro app na busca, na rota ou no perfil pedido. Se ele não aceitar o link, abre na tela inicial dele. */
+    private void irAoLugar(Lugar l) {
+        Intent inicio = getPackageManager().getLaunchIntentForPackage(l.app.pacote);
+        if (inicio == null && l.app == Lugar.App.TIKTOK) {
+            List<ResolveInfo> todos = instalados();
+            for (int i : Comando.acharApp("tiktok", nomes(todos))) inicio = getPackageManager().getLaunchIntentForPackage(todos.get(i).activityInfo.packageName);
+        }
+        if (inicio == null) { avisar("O " + l.app.nome + " não está instalado neste celular."); return; }
+        campo.setText("");
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(l.link())).setPackage(inicio.getPackage() != null ? inicio.getPackage() : inicio.getComponent().getPackageName())); }
+        catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "O " + l.app.nome + " não deixou ir direto. Procure por: " + l.alvo, Toast.LENGTH_LONG).show();
+            startActivity(inicio);
+        }
     }
 
     /** Um passo de cada vez, porque o print espera a página carregar. No erro, o texto fica no campo. */

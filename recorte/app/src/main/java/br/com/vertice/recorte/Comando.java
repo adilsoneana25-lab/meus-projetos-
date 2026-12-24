@@ -217,17 +217,48 @@ final class Comando {
         return null;
     }
 
-    /** Posições dos apps com esse nome: o nome igual ganha; senão, os que têm essas palavras. */
+    /** Posições dos apps com esse nome, do mais certo para o menos: igual, contém as palavras, está contido, quase igual (erro de digitação). */
     static List<Integer> acharApp(String alvo, List<String> nomes) {
-        List<Integer> iguais = new ArrayList<>(), parecidos = new ArrayList<>();
         String a = limpar(alvo);
-        if (a.length() < 2) return iguais;
+        if (a.equals("insta")) a = "instagram";
+        else if (a.matches("face")) a = "facebook";
+        else if (a.matches("zap|zap ?zap|whats|wpp")) a = "whatsapp";
+        else if (a.matches("(ead )?(minha )?faculdade|(ead )?unifate[a-z]*( ead)?")) a = "unifatecie";
+        List<List<Integer>> grupos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) grupos.add(new ArrayList<>());
+        if (a.length() < 2) return grupos.get(0);
+        String aj = a.replace(" ", "");
         for (int i = 0; i < nomes.size(); i++) {
-            String n = limpar(nomes.get(i));
-            if (n.equals(a) || n.replace(" ", "").equals(a.replace(" ", ""))) iguais.add(i);
-            else if ((" " + n + " ").contains(" " + a + " ")) parecidos.add(i);
+            String n = limpar(nomes.get(i)), nj = n.replace(" ", "");
+            if (nj.equals(aj)) grupos.get(0).add(i);
+            else if ((" " + n + " ").contains(" " + a + " ")) grupos.get(1).add(i);
+            else if (n.length() >= 4 && (" " + a + " ").contains(" " + n + " ")) grupos.get(2).add(i);
+            else {
+                boolean quase = parecido(aj, nj);
+                for (String p : n.split("[^a-z0-9]+")) quase |= parecido(aj, p);
+                if (quase) grupos.get(3).add(i);
+            }
         }
-        return iguais.isEmpty() ? parecidos : iguais;
+        for (List<Integer> g : grupos) if (!g.isEmpty()) return g;
+        return grupos.get(0);
+    }
+
+    /** Até 1 letra errada em nomes de 5 letras, 2 a partir de 9. */
+    private static boolean parecido(String a, String b) {
+        int limite = Math.min(a.length(), b.length()) >= 9 ? 2 : Math.min(a.length(), b.length()) >= 5 ? 1 : 0;
+        if (limite == 0 || Math.abs(a.length() - b.length()) > limite) return false;
+        int[] d = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) d[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int canto = d[0];
+            d[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int antes = d[j];
+                d[j] = Math.min(Math.min(d[j], d[j - 1]) + 1, canto + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                canto = antes;
+            }
+        }
+        return d[b.length()] <= limite;
     }
 
     /** Nome ou endereço vira https://... ; null se não souber. Só aceita sites da web. */

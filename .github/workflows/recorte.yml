@@ -32,7 +32,7 @@ jobs:
         with: { path: recorte/assinatura.keystore, key: chave-recorte-v1 }
       - name: Testar comandos e abas
         run: |
-          javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas,Lugar,Assistente}.java testes/Testes.java
+          javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas,Lugar,Assistente,Pasta}.java testes/Testes.java
           java -cp /tmp/t br.com.vertice.recorte.Testes
       - run: gradle --no-daemon assembleRelease
       - run: cp app/build/outputs/apk/release/app-release.apk recorte.apk
@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { parte: [1, 2, 3, 4, 5] }
+      matrix: { parte: [1, 2, 3, 4, 5, 6] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

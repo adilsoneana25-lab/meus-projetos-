@@ -41,7 +41,7 @@ final class Assistente {
             return "Hoje é " + dias[agora.get(Calendar.DAY_OF_WEEK) - 1] + ", " + (d == 1 ? "primeiro" : d) + " de " + meses[agora.get(Calendar.MONTH)] + ".";
         }
         if (p.matches("(me )?ajud[ae].*|o que (voce|vc) (faz|sabe fazer|pode fazer).*|quais (sao )?os comandos.*"))
-            return "Eu abro sites e aplicativos, procuro dentro do site, rolo a página, pesquiso no Google e tiro print. Por exemplo: entra na Natura e procura perfume.";
+            return "Eu abro sites e aplicativos, procuro dentro do site, rolo a página, pesquiso no Google, tiro print e crio pastas no Drive. Por exemplo: entra na Natura e procura perfume.";
         return null;
     }
 

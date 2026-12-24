@@ -54,6 +54,15 @@ tocar 'text="Concluir"' 1; ver "conclui" "2 imagens de debian.org salvas"; galer
 sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
+elif [ "$1" = 6 ]; then
+abrir; pedir "cria uma pasta clientes no drive" 3; ver "mostra o passo a passo" "Copiar o código"; foto passos
+tocar 'text="Copiar o código"' 1; ver "copia o código" 'text="Copiado"'
+adb shell input swipe 540 1700 540 500 400; sleep 1; tocar 'class="android.widget.EditText"' 2; adb shell input text "https://exemplo.com/x"; adb shell input keyevent 111; sleep 1; adb shell input swipe 540 1500 540 500 400; sleep 1
+tocar 'text="Ligar o Drive"' 2; ver "recusa link errado" "não é o link certo"; foto passos2
+tocar 'class="android.widget.EditText"' 1; adb shell input keyevent KEYCODE_MOVE_END; for i in 1 2 3 4; do adb shell input keyevent 67 67 67 67 67 67 67 67; done
+adb shell input text "https://script.google.com/macros/s/AKfycbxTESTEDORECORTEAAAAAAAAAA/exec"; adb shell input keyevent 111; sleep 1; adb shell input swipe 540 1500 540 500 400; sleep 1
+tocar 'text="Ligar o Drive"' 8; ver "link que não responde" "não respondeu como devia"; foto passos3
+tocar 'text="(FECHAR|Fechar)"' 1; ver "fecha e volta" "Abra até 3 sites"
 elif [ "$1" = 5 ]; then
 vivo() { adb shell pidof $PK >/dev/null && echo "PASSOU  $1" || { echo "FALHOU  $1"; ruim=1; }; }
 abrir; ver "oferece o assistente" 'Ligar o “ok assistente”'
@@ -109,5 +118,5 @@ pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; slee
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in permissao ligado escutando maps youtube prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in passos passos2 passos3 permissao ligado escutando maps youtube prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

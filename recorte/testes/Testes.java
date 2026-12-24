@@ -108,6 +108,14 @@ public class Testes {
         igual(Assistente.responder("bom dia", q), "Boa tarde! O que você quer abrir?");
         igual(Assistente.anunciar(Comando.ler("entra na natura e procura perfume e tira print")), "Entrando em natura e procurando perfume.");
         igual(Assistente.anunciar(Lugar.ler("waze para casa")), "Abrindo o caminho para casa.");
+        String[][] pastas = {{"cria uma pasta clientes no drive", "Clientes em null"}, {"criar pasta de fotos no Google Drive", "Fotos em null"}, {"cria no drive uma pasta chamada Notas 2026", "Notas 2026 em null"},
+            {"cria uma pasta no drive com o nome de orçamentos.", "Orçamentos em null"}, {"cria uma pasta pizzaria dentro de meus projetos", "Pizzaria em Meus projetos"}, {"cria uma pasta nova chamada bolos dentro da pasta sites no drive", "Bolos em Sites"},
+            {"faz uma pasta teste na pasta clientes", "Teste em Clientes"}, {"cria uma pasta no drive", "null em null"}, {"abre uma pasta nova no drive chamada aulas", "Aulas em null"}, {"cria uma pasta para a faculdade", "Faculdade em null"},
+            {"abre a pasta clientes", "null"}, {"abre o drive", "null"}, {"pesquisa como criar pasta no drive", "null"}};
+        for (String[] p : pastas) igual(Pasta.ler(p[0]), p[1]);
+        igual(Pasta.link("veja https://script.google.com/macros/s/AKfycbx_aaaaaaaaaaaaaaaaaaaa-1/exec ok"), "https://script.google.com/macros/s/AKfycbx_aaaaaaaaaaaaaaaaaaaa-1/exec");
+        igual(Pasta.link("https://script.google.com.golpe.com/macros/s/AKfycbx_aaaaaaaaaaaaaaaaaaaa/exec"), null);
+        igual(Pasta.link("https://script.google.com/d/abc/edit"), null);
         igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");

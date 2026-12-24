@@ -2,6 +2,7 @@ package br.com.vertice.recorte;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.pm.ResolveInfo;
 import android.content.*;
 import android.content.res.ColorStateList;
@@ -40,6 +41,10 @@ public class TelaPrincipal extends Activity {
     private Button enviar;
     private Maos maos;
     private Voz voz;
+    private Ponte ponte;
+    /** Pediu uma pasta sem dizer o nome: o próximo pedido é o nome. */
+    private Pasta semNome;
+    private AlertDialog passos;
     /** O último pedido veio falado, então a resposta também é falada. */
     private boolean falado;
     private ImageButton mic;
@@ -146,6 +151,7 @@ public class TelaPrincipal extends Activity {
         setContentView(tudo);
         restaurar();
         desenhar();
+        ponte = new Ponte(getSharedPreferences("drive", MODE_PRIVATE), h);
         prepararVoz();
     }
 
@@ -275,8 +281,17 @@ public class TelaPrincipal extends Activity {
     private void executar(String texto) {
         if (ocupado) { espere(); return; }
         esconderAviso();
-        String semNome = Assistente.depoisDoNome(texto);
-        if (semNome != null && !semNome.isEmpty()) { campo.setText(semNome); executar(semNome); return; }
+        String chamado = Assistente.depoisDoNome(texto);
+        if (chamado != null && !chamado.isEmpty()) { campo.setText(chamado); executar(chamado); return; }
+        if (semNome != null) {
+            Pasta p = semNome;
+            semNome = null;
+            if (Assistente.ehParar(texto)) { campo.setText(""); avisar("Certo, não criei nada."); return; }
+            if (Pasta.ler(texto) == null && Pasta.arrumar(texto) != null) { criarPasta(new Pasta(Pasta.arrumar(texto), p.dentro)); return; }
+        }
+        Pasta pasta = Pasta.ler(texto);
+        if (pasta != null) { criarPasta(pasta); return; }
+        if (Comando.limpar(texto).matches("(configura|configurar|liga|ligar|conecta|conectar)( o| a)?( pasta no| pastas do)?( google)? drive")) { campo.setText(""); ligarDrive(); return; }
         if (Assistente.ehDesligar(texto) || Assistente.ehLigar(texto)) {
             campo.setText("");
             if (Assistente.ehLigar(texto) != voz.ligada()) trocarAssistente();
@@ -291,6 +306,100 @@ public class TelaPrincipal extends Activity {
         if (falado) voz.dizer(Assistente.anunciar(lista));
         if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, entra, pesquisa, toca, rola, print ou fecha."); return; }
         rodar(new ArrayDeque<>(lista), texto, new ArrayList<>());
+    }
+
+    // ---------- pastas no Drive ----------
+
+    private void criarPasta(Pasta p) {
+        campo.setText("");
+        if (!ponte.ligada()) {
+            if (falado) voz.dizer("Antes, preciso que você ligue o Drive. O passo a passo está na tela.");
+            ligarDrive();
+            return;
+        }
+        if (p.nome == null) {
+            semNome = p;
+            if (falado && voz.ligada()) voz.atender();
+            avisar("Qual o nome da pasta?");
+            return;
+        }
+        ocupado = true;
+        avisar("Criando a pasta " + p.nome + "…");
+        ponte.criar(p, (erro, nome, link, existia) -> {
+            ocupado = false;
+            if (erro != null) { avisar(erro); return; }
+            String t = existia ? "Já existe uma pasta " + nome + " no Drive. Não criei outra." : "Pasta " + nome + " criada no Drive" + (p.dentro == null ? "." : ", dentro de " + p.dentro + ".");
+            if (link == null) avisar(t);
+            else avisar(t, "Abrir", () -> { esconderAviso(); abrirNoDrive(link); });
+        });
+    }
+    private void abrirNoDrive(String link) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+        try { startActivity(new Intent(i).setPackage("com.google.android.apps.docs")); }
+        catch (ActivityNotFoundException e) {
+            try { startActivity(i); } catch (ActivityNotFoundException e2) { avisar("Não achei o app do Google Drive."); }
+        }
+    }
+
+    /** O passo a passo para a pessoa ligar o Drive dela, uma vez só. */
+    private void ligarDrive() {
+        if (passos != null && passos.isShowing()) return;
+        LinearLayout c = coluna();
+        c.setPadding(dp(20), dp(8), dp(20), dp(12));
+        c.addView(passo("1. Copie o código"));
+        Button copiar = botao("Copiar o código", true, () -> { });
+        copiar.setOnClickListener(v -> {
+            try (java.io.InputStream s = getResources().openRawResource(R.raw.ponte)) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                for (int n; (n = s.read(buf)) > 0; ) b.write(buf, 0, n);
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Ponte do Recorte", b.toString("UTF-8") + "\n"));
+                copiar.setText("Copiado");
+            } catch (java.io.IOException e) { copiar.setText("Não consegui copiar"); }
+        });
+        c.addView(copiar, new LinearLayout.LayoutParams(-1, dp(52)));
+        c.addView(passo("2. No site do Google, toque no começo da primeira linha, antes de “function”, segure e escolha Colar. Depois toque no disquete para salvar."));
+        c.addView(botao("Abrir o site do Google", true, () -> {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://script.google.com/home/projects/create"));
+            try { startActivity(new Intent(i).setPackage(Comando.CHROME)); } catch (ActivityNotFoundException e) { startActivity(i); }
+        }), new LinearLayout.LayoutParams(-1, dp(52)));
+        c.addView(passo("3. Toque em Implantar, Nova implantação. Na engrenagem, escolha App da Web.\n\nExecutar como: Eu\nQuem pode acessar: Qualquer pessoa\n\nToque em Implantar e autorize com a sua conta."));
+        c.addView(passo("4. Copie o link que termina em /exec e cole aqui:"));
+        EditText link = new EditText(this);
+        link.setHint("https://script.google.com/…/exec");
+        link.setTextSize(15);
+        link.setTextColor(getColor(R.color.texto));
+        link.setHintTextColor(getColor(R.color.apoio));
+        link.setSingleLine(true);
+        link.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        c.addView(link, new LinearLayout.LayoutParams(-1, dp(52)));
+        TextView situacao = texto("", 15, R.color.ouvindo);
+        situacao.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        c.addView(situacao);
+        Button ligar = botao("Ligar o Drive", true, () -> { });
+        ligar.setOnClickListener(v -> {
+            String l = Pasta.link(link.getText().toString());
+            if (l == null) { situacao.setText("Esse não é o link certo. Ele começa com https://script.google.com e termina em /exec."); return; }
+            ligar.setEnabled(false);
+            situacao.setText("Testando…");
+            ponte.ligar(l, erro -> {
+                ligar.setEnabled(true);
+                if (erro != null) { situacao.setText(erro); return; }
+                if (passos != null) passos.dismiss();
+                avisar("Drive ligado. Agora é só pedir: cria uma pasta clientes no drive.");
+            });
+        });
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(52));
+        ll.topMargin = dp(8);
+        c.addView(ligar, ll);
+        ScrollView r = new ScrollView(this);
+        r.addView(c);
+        passos = new AlertDialog.Builder(this).setTitle("Ligar o seu Drive").setView(r).setNegativeButton("Fechar", null).setCancelable(false).show();
+    }
+    private TextView passo(String t) {
+        TextView v = texto(t, 16, R.color.texto);
+        v.setPadding(0, dp(18), 0, dp(8));
+        return v;
     }
 
     /** Abre outro app na busca, na rota ou no perfil pedido. Se ele não aceitar o link, abre na tela inicial dele. */
@@ -878,6 +987,7 @@ public class TelaPrincipal extends Activity {
     }
     @Override protected void onDestroy() {
         voz.acabar();
+        if (passos != null) passos.dismiss();
         h.removeCallbacksAndMessages(null);
         for (WebView w : paginas.values()) { palco.removeView(w); w.destroy(); }
         paginas.clear();

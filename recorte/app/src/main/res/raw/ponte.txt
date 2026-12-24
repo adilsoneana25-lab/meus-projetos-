@@ -1,0 +1,58 @@
+/**
+ * Ponte do Recorte: cria pastas no seu Drive quando o app pede.
+ * Não lê, não altera e não apaga arquivos.
+ */
+function doPost(e) {
+  var trava = LockService.getScriptLock();
+  try {
+    trava.waitLock(20000);
+    var p = JSON.parse(e.postData.contents);
+    var guarda = PropertiesService.getScriptProperties();
+    var chave = guarda.getProperty('chave');
+    if (!chave && /^[0-9a-f]{40}$/.test(p.chave || '')) { // o primeiro celular que ligar fica sendo o dono
+      guarda.setProperty('chave', p.chave);
+      chave = p.chave;
+    }
+    if (!chave || p.chave !== chave) return responder({ erro: 'chave' });
+    if (p.acao === 'teste') { DriveApp.getRootFolder().getId(); return responder({ ok: true }); }
+    if (p.acao !== 'pasta') return responder({ erro: 'pedido' });
+
+    var nome = String(p.nome || '').trim().slice(0, 100);
+    if (!nome) return responder({ erro: 'nome' });
+    var onde = DriveApp.getRootFolder();
+    if (p.dentro) {
+      onde = achar(DriveApp, String(p.dentro));
+      if (!onde) return responder({ erro: 'dentro' });
+    }
+    var ja = achar(onde, nome);
+    var pasta = ja || onde.createFolder(nome);
+    return responder({ ok: true, existia: !!ja, nome: pasta.getName(), link: pasta.getUrl() });
+  } catch (erro) {
+    return responder({ erro: 'google', detalhe: String(erro).slice(0, 200) });
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+/** Acha uma pasta sua pelo nome, sem ligar para maiúscula e acento. */
+function achar(lugar, nome) {
+  var lista = lugar.searchFolders("title contains '" + nome.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and trashed = false and 'me' in owners");
+  while (lista.hasNext()) {
+    var pasta = lista.next();
+    if (simples(pasta.getName()) === simples(nome)) return pasta;
+  }
+  return null;
+}
+
+function simples(s) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function responder(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Trocou de celular ou reinstalou o app? Rode esta função uma vez e ligue de novo. */
+function esquecerCelular() {
+  PropertiesService.getScriptProperties().deleteProperty('chave');
+}

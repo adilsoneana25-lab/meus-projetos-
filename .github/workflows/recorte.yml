@@ -18,9 +18,15 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.13" }
-      # Mesma assinatura em todas as versões, para atualizar sem desinstalar.
-      - uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: assinatura-de-teste-recorte }
+      # Mesma assinatura em todas as versões, para atualizar sem desinstalar. A chave não vai para o repositório.
+      - id: chave
+        uses: actions/cache/restore@v4
+        with: { path: recorte/assinatura.keystore, key: chave-recorte-v1 }
+      - if: steps.chave.outputs.cache-hit != 'true'
+        run: keytool -genkeypair -keystore assinatura.keystore -storetype PKCS12 -storepass android -alias recorte -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Recorte teste"
+      - if: steps.chave.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: recorte/assinatura.keystore, key: chave-recorte-v1 }
       - name: Testar comandos e abas
         run: |
           javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas}.java testes/Testes.java

@@ -9,9 +9,17 @@ android {
         versionCode 2
         versionName "0.2"
     }
+    signingConfigs {
+        teste {
+            storeFile rootProject.file("assinatura.keystore")
+            storePassword "android"
+            keyAlias "recorte"
+            keyPassword "android"
+        }
+    }
     buildTypes {
         // Assinatura provisória, só para testar no próprio celular. Trocar antes de distribuir.
-        release { signingConfig signingConfigs.debug }
+        release { signingConfig signingConfigs.teste }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

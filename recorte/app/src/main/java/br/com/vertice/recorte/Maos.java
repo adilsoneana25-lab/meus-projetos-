@@ -241,12 +241,14 @@ final class Maos {
         achar(w, BUSCA, p -> {
             String t = p.optString("t", "nada");
             Runnable deNovo = () -> acharBusca(w, termo, toques, limite, noGoogle, fim);
-            if (t.equals("pronto")) digitar(w, termo, fim);
+            // Alguns sites trocam o campo por outro na hora do toque. Se isso acontecer no meio, procura de novo.
+            Runnable outraVez = toques < 4 ? () -> acharBusca(w, termo, toques + 1, SystemClock.elapsedRealtime() + 3000, noGoogle, fim) : null;
+            if (t.equals("pronto")) digitar(w, termo, outraVez, fim);
             else if ((t.equals("campo") || t.equals("botao")) && toques < 4)
-                tocarNoSite(w, p, () -> depois(t.equals("botao") ? 700 : 150, () ->
+                tocarNoSite(w, p, () -> depois(t.equals("botao") ? 800 : 700, () ->
                         js(w, FOCO, f -> {
-                            if (f.equals("\"sim\"")) digitar(w, termo, fim);
-                            else acharBusca(w, termo, toques + 1, SystemClock.elapsedRealtime() + 3000, noGoogle, fim);
+                            if (f.equals("\"sim\"") || outraVez == null) digitar(w, termo, outraVez, fim);
+                            else outraVez.run();
                         })));
             else if (SystemClock.elapsedRealtime() < limite && toques < 4) depois(t.equals("rolou") ? 700 : 400, deNovo);
             else if (t.equals("coberto")) falhar("Tem um aviso na frente do site, talvez o de cookies. Feche ele e peça de novo.");
@@ -254,10 +256,13 @@ final class Maos {
         });
     }
 
-    private void digitar(WebView w, String termo, Runnable fim) {
+    private void digitar(WebView w, String termo, Runnable outraVez, Runnable fim) {
         ouvinte.passo("Digitando “" + termo + "”");
         js(w, LIMPAR, x -> letraNoSite(w, termo, 0, () -> js(w, String.format(Locale.ROOT, CONFERIR, JSONObject.quote(termo)), ok -> {
-            if (!ok.equals("true")) { falhar("Não consegui digitar na busca deste site."); return; }
+            if (!ok.equals("true")) {
+                if (outraVez != null) outraVez.run(); else falhar("Não consegui digitar na busca deste site.");
+                return;
+            }
             depois(400, () -> {
                 if (sumiu(w)) return;
                 String antes = String.valueOf(w.getUrl());
@@ -275,7 +280,9 @@ final class Maos {
     private void letraNoSite(WebView w, String t, int i, Runnable fim) {
         if (i >= t.length()) { fim.run(); return; }
         int f = t.offsetByCodePoints(i, 1);
-        js(w, String.format(Locale.ROOT, LETRA, JSONObject.quote(t.substring(i, f))), ok -> depois(70, () -> letraNoSite(w, t, f, fim)));
+        js(w, String.format(Locale.ROOT, LETRA, JSONObject.quote(t.substring(i, f))), ok -> {
+            if (ok.equals("true")) depois(70, () -> letraNoSite(w, t, f, fim)); else fim.run(); // perdeu o campo: quem confere é o CONFERIR
+        });
     }
 
     void tocarEm(String texto, Runnable fim) {

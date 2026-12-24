@@ -1,0 +1,53 @@
+name: APK do Recorte
+on:
+  push:
+    branches: [recorte]
+    paths: ["recorte/**", ".github/workflows/recorte.yml"]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: recorte
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      # Mesma assinatura em todas as versões, para atualizar sem desinstalar.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: assinatura-de-teste-recorte }
+      - name: Testar comandos e abas
+        run: |
+          javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas}.java testes/Testes.java
+          java -cp /tmp/t br.com.vertice.recorte.Testes
+      - run: gradle --no-daemon assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk recorte.apk
+      - name: Só pode ter permissão de internet
+        run: |
+          p=$($(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump permissions recorte.apk | grep uses-permission)
+          echo "PERMISSOES $p"
+          [ "$p" = "uses-permission: name='android.permission.INTERNET'" ]
+      - run: echo "APK $(sha256sum recorte.apk | cut -d' ' -f1) $(base64 -w0 recorte.apk)"
+      - run: sudo chmod 666 /dev/kvm
+      - name: Testar num celular virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          working-directory: recorte
+          script: bash testes/emulador.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recorte
+          path: |
+            recorte/recorte.apk
+            recorte/saida

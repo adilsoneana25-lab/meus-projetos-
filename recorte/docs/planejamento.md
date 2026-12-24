@@ -1,0 +1,32 @@
+# Recorte: planejamento
+
+**Objetivo:** juntar referências de sites no celular por comando digitado (ou falado no microfone do teclado).
+
+**Decisões do Adilson (24/12/2026)**
+- Navegador dentro do app (opção A), no lugar de controlar o Chrome por acessibilidade (opção B). A B foi testada e o Play Protect bloqueia a instalação no Brasil. A A abre mão dos logins do Chrome.
+- Até 3 sites. Só fecha a aba pedida; na dúvida, avisa e não fecha.
+- `abre o drive` abre o app do Google Drive. O Recorte não lê nem mexe nos arquivos de lá.
+- Fora por enquanto: WhatsApp, IA paga e Play Store.
+
+**Limites do projeto**
+- Única permissão: `android.permission.INTERNET`. O build falha se aparecer outra.
+- Android 11 ou mais novo (minSdk 30). Só endereços https.
+
+**Etapas (uma aprovação em cada)**
+1. Instalar, abrir, trocar e fechar sites; abrir o Drive.
+2. Print da parte visível, na galeria, pasta `Referencias`.
+3. Print da página inteira, em partes quando o site for muito animado.
+4. Tela Prints: por site, compartilhar (inclusive para o Drive) e apagar com confirmação.
+5. Visual final, ícone e nome.
+
+**Etapa 1: peças**
+- `Comando.java`: texto para ações. Java puro, testado em `testes/Testes.java`.
+- `Abas.java`: quais sites estão abertos e qual combina com o nome pedido. Java puro, testado.
+- `TelaPrincipal.java`: abas, páginas e campo de comando.
+
+**O que mais pode dar errado, e o esperado**
+- Site cai em outro endereço: `fecha natura` ainda funciona pelo endereço pedido.
+- Sem internet ou endereço errado: aviso com `Tentar de novo`.
+- Botão do site que abre outro app: não abre, avisa.
+- Página pesada que derruba o navegador interno: fecha só aquela aba e avisa.
+- Girar a tela ou voltar depois: as abas continuam na lista.

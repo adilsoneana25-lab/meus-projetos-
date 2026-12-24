@@ -1,0 +1,52 @@
+package br.com.vertice.recorte;
+
+public class Testes {
+    static int falhas = 0;
+    static void igual(Object obtido, Object esperado) {
+        boolean ok = String.valueOf(obtido).equals(String.valueOf(esperado));
+        if (!ok) falhas++;
+        System.out.println((ok ? "ok    " : "FALHA ") + obtido + (ok ? "" : "  esperado " + esperado));
+    }
+    static String nomes(java.util.List<Abas.Aba> l) { StringBuilder b = new StringBuilder(); for (Abas.Aba a : l) b.append(a.nome()).append(' '); return b.toString().trim(); }
+
+    public static void main(String[] x) {
+        igual(Comando.ler("Abre o site da Apple e o da Natura"), "[ABRIR:apple, ABRIR:natura]");
+        igual(Comando.ler("abre apple.com.br, natura.com.br e awwwards"), "[ABRIR:apple.com.br, ABRIR:natura.com.br, ABRIR:awwwards]");
+        igual(Comando.ler("Fecha a Natura."), "[FECHAR:natura]");
+        igual(Comando.ler("feche o mesmo site"), "[FECHAR:null]");
+        igual(Comando.ler("fecha todos os sites"), "[FECHAR:*]");
+        igual(Comando.ler("volta para a apple e fecha a natura"), "[MOSTRAR:apple, FECHAR:natura]");
+        igual(Comando.ler("tira print da natura"), "[PRINT:natura]");
+        igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
+        igual(Comando.ler("bom dia"), "[]");
+        igual(Comando.ler("Abre o app Google Drive"), "[ABRIR:google drive]");
+        for (String s : new String[]{"drive", "Google Drive", "drive.google.com"}) igual(Comando.ehDrive(s), true);
+        igual(Comando.ehDrive("testdrive.com"), false);
+        igual(Comando.endereco("Apple"), "https://apple.com/br");
+        igual(Comando.endereco("http://exemplo.com/a?b=1"), "https://exemplo.com/a?b=1");
+        igual(Comando.endereco("grao cafe"), null);
+        igual(Comando.endereco("javascript:alert(1)"), null);
+        igual(Comando.endereco("file:///sdcard/x.html"), null);
+
+        Abas a = new Abas();
+        Abas.Aba natura = new Abas.Aba("https://natura.com.br"), apple = new Abas.Aba("https://apple.com/br"), grao = new Abas.Aba("https://www.grao-cafe.com.br/loja");
+        a.abrir(natura); a.abrir(apple); a.abrir(grao);
+        igual(a.cheia(), true);
+        igual(nomes(a.achar("natura")), "natura");
+        igual(nomes(a.achar("grão café")), "grao-cafe");
+        igual(nomes(a.achar("minhanatura.com.br")), "");
+        natura.url = "https://outrodominio.com/x";
+        igual(nomes(a.achar("natura")), "outrodominio");
+        natura.url = "https://apple.com/br/iphone";
+        igual(a.achar("apple").size(), 2);
+        a.fechar(grao);
+        igual(a.atual == apple, true);
+        a.fechar(natura);
+        igual(a.atual == apple, true);
+        a.fechar(apple);
+        igual(a.atual, null);
+        igual(new Abas.Aba("https://loja.natura.com.br").nome(), "natura");
+        igual(new Abas.Aba("https://br.pinterest.com").nome(), "pinterest");
+        if (falhas > 0) { System.out.println(falhas + " falha(s)"); System.exit(1); }
+    }
+}

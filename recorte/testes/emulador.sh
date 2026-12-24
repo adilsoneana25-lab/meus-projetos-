@@ -54,6 +54,18 @@ tocar 'text="Concluir"' 1; ver "conclui" "2 imagens de debian.org salvas"; galer
 sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
+elif [ "$1" = 4 ]; then
+fim() { for t in $(seq 1 45); do tela | grep -q 'text="Parar"' || break; sleep 1; done; sleep 1; }
+abrir
+adb shell input tap $(ponto 'class="android.widget.EditText"'); sleep 1; adb shell input text "entra%sem%spt.wikipedia.org%se%sprocura%spizza"; sleep 1; adb shell input keyevent 66
+sleep 2; foto dedo1; sleep 3; foto dedo2; sleep 6; foto dedo3; sleep 3; foto dedo4; fim; foto wiki; ver "procura na Wikipédia" 'izza' 'Não achei'; ver "campo limpo no fim" 'text="Print"' 'text="Parar"'
+pedir "sobe ate o topo" 1; fim; pedir "volta" 1; fim; foto voltou; ver "volta a página" 'Site pt.wikipedia.org, na tela'
+pedir "toca em xyzxyz" 1; fim; ver "avisa que não achou" "Não achei"
+adb shell input tap $(ponto 'text="Ok"'); pedir "fecha todos"
+pedir "entra na natura" 3; ver "mostra o Parar" 'text="Parar"'; adb shell input tap $(ponto 'text="Parar"'); sleep 1; ver "para quando pede" 'Parei|text="Enviar"|text="Print"' 'text="Parar"'; pedir "fecha todos"
+pedir "entra na natura e procura perfume" 1; fim; foto natura; ver "procura na Natura" 'Site natura.com.br, na tela' 'Não achei|na frente'
+pedir "fecha todos"; pedir "entra na apple e procura ipad" 1; fim; foto appleb; ver "procura na Apple" 'Site apple.com, na tela' 'Não achei|na frente'
+pedir "fecha todos"; pedir "entra em debian.org e toca em Why Debian e rola ate o fim" 1; fim; foto tocou; ver "toca no link" 'Site debian.org, na tela' 'Não achei|na frente'
 elif [ "$1" = 3 ]; then
 abrir; foto vazio
 pedir "abre o maps" 5; frente com.google.android.apps.maps "abre o Maps"; abrir
@@ -80,5 +92,5 @@ pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; slee
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

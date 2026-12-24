@@ -38,6 +38,10 @@ public class TelaPrincipal extends Activity {
     private Uri ultimaImagem;
     private int imagensSalvas;
     private Button enviar;
+    private Maos maos;
+    private Maos.Dedo dedo;
+    private View trava;
+    private String pedido;
     private LinearLayout faixa;
     private FrameLayout palco;
     private View vazio;
@@ -116,7 +120,7 @@ public class TelaPrincipal extends Activity {
         LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(-2, dp(52));
         le.setMarginStart(dp(8));
         enviar = botao("Enviar", true, () -> {
-            if (querPrint()) executar("print"); else enviar();
+            if (ocupado) espere(); else if (querPrint()) executar("print"); else enviar();
         });
         enviar.setMinWidth(dp(92));
         baixo.addView(enviar, le);
@@ -129,7 +133,11 @@ public class TelaPrincipal extends Activity {
             v.setPadding(s.left, s.top, s.right, s.bottom);
             return WindowInsets.CONSUMED;
         });
-        setContentView(raiz);
+        FrameLayout tudo = new FrameLayout(this);
+        tudo.addView(raiz, new FrameLayout.LayoutParams(-1, -1));
+        dedo = new Maos.Dedo(this);
+        tudo.addView(dedo, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(tudo);
         restaurar();
         desenhar();
     }
@@ -143,7 +151,7 @@ public class TelaPrincipal extends Activity {
         TextView s = texto("Digite o pedido lá embaixo ou toque no microfone e fale. Para testar, toque num exemplo:", 16, R.color.apoio);
         s.setPadding(0, dp(8), 0, dp(12));
         c.addView(s);
-        for (String e : new String[]{"abre apple e natura", "pesquisa sites de confeitaria", "abre awwwards e tira print", "abre o waze"}) {
+        for (String e : new String[]{"abre apple e natura", "entra na natura e procura perfume", "pesquisa sites de confeitaria", "abre awwwards e tira print", "abre o waze"}) {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(52));
             l.topMargin = dp(8);
             Button b = botao(e, false, () -> executar(e));
@@ -173,7 +181,7 @@ public class TelaPrincipal extends Activity {
 
     /** Usa a tela de voz do próprio Android, então o Recorte não precisa da permissão de microfone. */
     private void ouvir() {
-        if (ocupado) { avisar("Ainda estou tirando o print."); return; }
+        if (ocupado) { espere(); return; }
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -192,11 +200,13 @@ public class TelaPrincipal extends Activity {
         executar(falas.get(0));
     }
 
+    private void espere() { Toast.makeText(this, "Espere eu terminar o que estou fazendo.", Toast.LENGTH_SHORT).show(); }
+
     private void executar(String texto) {
-        if (ocupado) { avisar("Ainda estou tirando o print."); return; }
+        if (ocupado) { espere(); return; }
         esconderAviso();
         List<Comando> lista = Comando.ler(texto);
-        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, pesquisa, mostra, print ou fecha."); return; }
+        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, entra, pesquisa, toca, rola, print ou fecha."); return; }
         rodar(new ArrayDeque<>(lista), texto, new ArrayList<>());
     }
 
@@ -206,9 +216,14 @@ public class TelaPrincipal extends Activity {
             Comando c = fila.poll();
             if (c.noChrome || ehOutroApp(c)) {
                 String erro = outroApp(c, fora);
-                if (erro != null) { avisar(erro); return; }
+                if (erro != null) { soltarMaos(); avisar(erro); return; }
                 continue;
             }
+            if (c.tipo.compareTo(Comando.Tipo.ENTRAR) >= 0) {
+                aVista(c, texto, () -> rodar(fila, texto, fora));
+                return;
+            }
+            soltarMaos();
             String erro = c.tipo == Comando.Tipo.PESQUISAR ? pesquisar(c.alvo)
                     : c.tipo == Comando.Tipo.ABRIR ? abrir(c.alvo)
                     : c.tipo == Comando.Tipo.FECHAR ? fechar(c.alvo)
@@ -220,13 +235,14 @@ public class TelaPrincipal extends Activity {
                 return;
             }
         }
+        soltarMaos();
         if (campo.getText().toString().trim().equals(texto.trim())) campo.setText("");
         for (Intent i : fora) startActivity(i); // por último, porque sai do Recorte
     }
 
     /** Site conhecido ou endereço abre no Recorte; os outros nomes são procurados entre os apps do celular. */
     private boolean ehOutroApp(Comando c) {
-        if (c.tipo != Comando.Tipo.ABRIR || c.alvo == null || c.alvo.equals(Comando.TODOS)) return false;
+        if (c.tipo != Comando.Tipo.ABRIR && c.tipo != Comando.Tipo.ENTRAR || c.alvo == null || c.alvo.equals(Comando.TODOS)) return false;
         if (c.app || Comando.pacote(c.alvo) != null) return true;
         return Comando.endereco(c.alvo) == null && abas.achar(c.alvo).isEmpty() && !Comando.acharApp(c.alvo, nomes(instalados())).isEmpty();
     }
@@ -289,6 +305,78 @@ public class TelaPrincipal extends Activity {
         abas.abrir(new Abas.Aba(url));
         desenhar();
         return null;
+    }
+
+    // ---------- mexer no site à vista ----------
+
+    private void aVista(Comando c, String texto, Runnable depois) {
+        if (c.tipo != Comando.Tipo.ENTRAR && (abas.atual == null || paginas.get(abas.atual) == null)) { soltarMaos(); avisar("Abra um site antes."); return; }
+        if (c.alvo == null && (c.tipo == Comando.Tipo.ENTRAR || c.tipo == Comando.Tipo.PROCURAR || c.tipo == Comando.Tipo.TOCAR)) {
+            soltarMaos();
+            avisar(c.tipo == Comando.Tipo.ENTRAR ? "Em qual site eu entro?" : c.tipo == Comando.Tipo.TOCAR ? "Em qual botão ou link eu toco?" : "O que eu procuro?");
+            return;
+        }
+        String url = c.tipo == Comando.Tipo.ENTRAR ? Comando.endereco(c.alvo) : null;
+        if (c.tipo == Comando.Tipo.ENTRAR && url == null) { soltarMaos(); avisar(semEndereco(c.alvo)); return; }
+        pegarMaos(texto);
+        switch (c.tipo) {
+            case ENTRAR:
+                maos.entrar(campo, enviar, url.replaceFirst("^https://", ""), () -> {
+                    String erro = abrir(c.alvo);
+                    trava.bringToFront();
+                    if (erro != null) falhouAVista(erro, null, null);
+                    return erro == null;
+                }, depois);
+                break;
+            case PROCURAR:
+                String noGoogle = c.alvo + " site:" + abas.atual.dominio();
+                maos.procurar(c.alvo, () -> executar("pesquisa " + noGoogle), () -> maos.rolar(null, depois));
+                break;
+            case TOCAR: maos.tocarEm(c.alvo, depois); break;
+            case ROLAR: maos.rolar(c.alvo, depois); break;
+            default: maos.voltar(depois);
+        }
+    }
+
+    private void pegarMaos(String texto) {
+        if (maos != null) return;
+        ocupado = true;
+        pedido = texto;
+        campo.clearFocus();
+        trava = new View(this); // segura os toques da pessoa enquanto o dedo trabalha
+        trava.setClickable(true);
+        palco.addView(trava, new FrameLayout.LayoutParams(-1, -1));
+        maos = new Maos(this, dedo, h, () -> aberto && abas.atual != null ? paginas.get(abas.atual) : null,
+                w -> estados.get(w) == Estado.CARREGANDO && w.getProgress() < 85, new Maos.Ouvinte() {
+            @Override public void passo(String t) { avisar(t, "Parar", TelaPrincipal.this::pararMaos); }
+            @Override public void falhou(String m, String acao, Runnable fazer) { falhouAVista(m, acao, fazer); }
+        });
+    }
+
+    /** Terminou: some o dedo e a pessoa volta a mexer. */
+    private void soltarMaos() {
+        if (maos == null) return;
+        maos.parar();
+        maos = null;
+        palco.removeView(trava);
+        trava = null;
+        ocupado = false;
+        esconderAviso();
+        campo.setText("");
+    }
+    private void pararMaos() {
+        if (maos == null) return;
+        soltarMaos();
+        avisar("Parei.");
+        h.postDelayed(someSozinho, 2500);
+    }
+    /** No erro, o pedido volta para o campo, para corrigir. */
+    private void falhouAVista(String motivo, String acao, Runnable fazer) {
+        String t = pedido;
+        soltarMaos();
+        campo.setText(t);
+        campo.setSelection(campo.length());
+        if (acao == null) avisar(motivo); else avisar(motivo, acao, () -> { campo.setText(""); fazer.run(); });
     }
 
     // ---------- print ----------
@@ -538,7 +626,7 @@ public class TelaPrincipal extends Activity {
             c.setGravity(Gravity.CENTER_VERTICAL);
             c.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), caixa(sim ? R.color.botao : R.color.campo), null));
             c.setContentDescription("Site " + a.dominio() + (sim ? ", na tela" : ""));
-            c.setOnClickListener(v -> { abas.atual = a; desenhar(); });
+            c.setOnClickListener(v -> { pararMaos(); abas.atual = a; desenhar(); });
             TextView n = texto(a.nome(), 15, sim ? R.color.botao_texto : R.color.texto);
             n.setSingleLine(true);
             n.setEllipsize(TextUtils.TruncateAt.END);
@@ -548,7 +636,7 @@ public class TelaPrincipal extends Activity {
                 TextView x = texto("×", 22, R.color.botao_texto);
                 x.setGravity(Gravity.CENTER);
                 x.setContentDescription("Fechar " + a.dominio());
-                x.setOnClickListener(v -> fecharAba(a));
+                x.setOnClickListener(v -> { pararMaos(); fecharAba(a); });
                 c.addView(x, new LinearLayout.LayoutParams(dp(44), -1));
             }
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(48), sim ? 1.3f : 1);
@@ -557,6 +645,7 @@ public class TelaPrincipal extends Activity {
         }
         if (!abas.cheia() && !abas.lista.isEmpty()) {
             Button mais = botao("+", false, () -> {
+                pararMaos();
                 campo.setText("abre ");
                 campo.setSelection(campo.length());
                 campo.requestFocus();
@@ -645,6 +734,7 @@ public class TelaPrincipal extends Activity {
             }
             @Override public void onReceivedSslError(WebView v, SslErrorHandler t, SslError e) { t.cancel(); }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                soltarMaos();
                 fecharAba(a);
                 avisar(a.dominio() + " ficou pesado demais e fechou.", "Abrir de novo", () -> executar("abre " + a.dominio()));
                 return true;
@@ -658,6 +748,7 @@ public class TelaPrincipal extends Activity {
 
     private void naoAbriu(WebView v, Abas.Aba a) {
         estados.put(v, Estado.FALHOU);
+        if (maos != null) soltarMaos();
         v.loadUrl("about:blank");
         if (!abas.lista.contains(a)) return;
         avisar("Não consegui abrir " + a.dominio() + ". Confira o endereço e a internet.", "Tentar de novo", () -> {
@@ -670,11 +761,12 @@ public class TelaPrincipal extends Activity {
     // ---------- ciclo de vida ----------
 
     @Override public void onBackPressed() {
+        if (maos != null) { pararMaos(); return; }
         if (selecao != null) { sairDaSelecao(); return; }
         WebView w = abas.atual == null ? null : paginas.get(abas.atual);
         if (w != null && w.canGoBack()) w.goBack(); else moveTaskToBack(true);
     }
-    @Override protected void onPause() { super.onPause(); aberto = false; for (WebView w : paginas.values()) w.onPause(); }
+    @Override protected void onPause() { super.onPause(); aberto = false; pararMaos(); for (WebView w : paginas.values()) w.onPause(); }
     @Override protected void onResume() {
         super.onResume();
         aberto = true;

@@ -5,6 +5,7 @@
 **Decisões do Adilson (24/12/2026)**
 - Navegador dentro do app (opção A), no lugar de controlar o Chrome por acessibilidade (opção B). A B foi testada e o Play Protect bloqueia a instalação no Brasil. A A abre mão dos logins do Chrome.
 - Até 3 sites. Só fecha a aba pedida; na dúvida, avisa e não fecha.
+- `entra na natura e procura perfume` faz tudo à vista: um dedo na tela digita o endereço, acha a busca do site, digita e rola. Também `toca em…`, `rola`, `sobe`, `volta`. Só dentro do Recorte, com botão Parar. Não digita em campo de senha nem toca em botão de pagar, confirmar ou apagar. Sem IA: segue comandos fixos.
 - `abre o waze` abre outro app do celular: Drive, Chrome, Maps, Waze e Spotify pelo nome, e qualquer outro instalado. Quando o nome também é um site conhecido, `abre o app da natura` escolhe o app. O Recorte só abre; não lê nem mexe no que há neles.
 - Fora por enquanto: WhatsApp, IA paga e Play Store.
 

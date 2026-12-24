@@ -8,7 +8,9 @@ import java.util.regex.*;
 
 /** Entende o texto digitado. Java puro, sem Android, para poder ser testado sozinho. */
 final class Comando {
-    enum Tipo { ABRIR, MOSTRAR, FECHAR, PRINT, PESQUISAR }
+    enum Tipo { ABRIR, MOSTRAR, FECHAR, PRINT, PESQUISAR,
+        /** Estes o app faz à vista da pessoa, com o dedo na tela. */
+        ENTRAR, PROCURAR, TOCAR, ROLAR, VOLTAR }
     /** O que o print salva. ESCOLHER = a pessoa não disse, então o app pergunta. */
     enum Modo { ESCOLHER, IMAGEM, PAGINA, TELA }
 
@@ -64,8 +66,70 @@ final class Comando {
     /** Ditado: "loja ponto com ponto br" vira "loja.com.br". */
     static String falado(String s) { return s.replaceAll("(?i)\\s+ponto\\s+", "."); }
 
+    private static final Pattern NOVA_PARTE = Pattern.compile("(?iu)(?:\\s*,\\s*(?:e\\s+)?|\\s+e\\s+|\\s+)(?:depois\\s+|a[íi]\\s+)?(?=(entr[ae]r?|acess[ae]r?|to[cq]u?[ae]r?|cli[cq]u?[ae]r?|apert[ae]r?|rol[ae]r?|des[cç][ae]r?|sob[er]r?|sub[ai]r?|volt[ae]r?|"
+            + "pesquis[ae]r?|procur[ae]r?|busc[a]r?|busque|abr[aei]r?|fech[ae]r?|mostr[ae]r?|tir[ae]r?|print)\\s|(?:print|volta|volte|rola|role|desce|sobe)$)");
+    private static final Pattern NO_SITE = Pattern.compile("(?iu)\\s+(?:(?:dentro\\s+)?(?:n[oa]|do|da|nesse|neste|nessa|nesta)\\s+(?:mesm[oa]\\s+)?(?:site|p[áa]gina)|aqui)$");
+
     static List<Comando> ler(String texto) {
         String t = texto.trim().replaceAll("[.!?]+$", "");
+        List<Comando> maos = lerMaos(t);
+        return maos != null ? maos : lerSimples(t);
+    }
+
+    /** Pedidos que o app faz à vista: entra, procura no site, toca, rola e volta. null se não houver nenhum. */
+    private static List<Comando> lerMaos(String t) {
+        List<String> partes = new ArrayList<>();
+        Matcher m = NOVA_PARTE.matcher(t);
+        int de = 0;
+        while (m.find()) {
+            // Só separa em "e", vírgula ou "depois"; espaço puro é parte do nome ("como abrir loja").
+            if (m.group().trim().isEmpty()) continue;
+            partes.add(t.substring(de, m.start()));
+            de = m.end();
+        }
+        partes.add(t.substring(de));
+        List<Comando> saida = new ArrayList<>();
+        boolean achou = false, noSite = false;
+        for (int i = 0; i < partes.size(); i++) {
+            String parte = partes.get(i).trim();
+            String[] p = parte.split("\\s+", 2);
+            String verbo = limpar(p[0]), resto = p.length > 1 ? p[1].trim() : "", r = limpar(resto);
+            if (verbo.matches("entr[ae]r?|acess[ae]r?")) {
+                for (Comando c : lerSites("abre " + resto)) {
+                    Comando n = new Comando(Tipo.ENTRAR, c.alvo, c.noChrome);
+                    n.app = c.app;
+                    saida.add(n);
+                }
+                achou = noSite = true;
+            } else if (verbo.matches("pesquis[ae]r?|procur[ae]r?|busc[a]r?|busque")) {
+                Matcher s = NO_SITE.matcher(resto);
+                if (!noSite && !s.find()) { // pesquisa comum, no Google: o assunto vai até o fim, a não ser que venha um pedido novo
+                    StringBuilder tudo = new StringBuilder(parte);
+                    while (i + 1 < partes.size() && !limpar(partes.get(i + 1)).matches("(entr[ae]r?|acess[ae]r?|to[cq]u?[ae]r?|cli[cq]u?[ae]r?|apert[ae]r?|rol[ae]r?|tir[ae]r?|print)\\b.*"))
+                        tudo.append(" e ").append(partes.get(++i));
+                    saida.addAll(lerSimples(tudo.toString()));
+                    continue;
+                }
+                String assunto = NO_SITE.matcher(resto).replaceFirst("").replaceFirst("(?iu)^(?:por|pel[oa]|sobre)\\s+", "").trim();
+                saida.add(new Comando(Tipo.PROCURAR, assunto.isEmpty() ? null : assunto));
+                achou = noSite = true;
+            } else if (verbo.matches("to[cq]u?[ae]r?|cli[cq]u?[ae]r?|apert[ae]r?")) {
+                String alvo = resto.replaceFirst("(?iu)^(?:em|n[oa]s?|o|a)\\s+", "").replaceFirst("(?iu)^(?:bot[ãa]o|link|aba)\\s+(?:(?:de|do|da)\\s+)?", "").trim();
+                saida.add(new Comando(Tipo.TOCAR, alvo.isEmpty() ? null : alvo));
+                achou = true;
+            } else if (verbo.matches("rol[ae]r?|desc?[ae]r?|sob[er]|sub[ai]r?") || verbo.matches("volt[ae]r?") && r.matches(".*\\b(topo|comeco|inicio)\\b.*")) {
+                boolean cima = verbo.matches("sob[er]|sub[ai]r?|volt[ae]r?") || r.matches(".*\\bcima\\b.*");
+                saida.add(new Comando(Tipo.ROLAR, r.matches(".*\\b(topo|comeco|inicio)\\b.*") ? "topo" : cima ? "cima" : r.matches(".*\\b(fim|final|tudo|toda)\\b.*") ? "fim" : null));
+                achou = true;
+            } else if (verbo.matches("volt[ae]r?") && r.matches("|(a |uma |para a |pra |para )?(pagina|tras)( anterior)?|atras")) {
+                saida.add(new Comando(Tipo.VOLTAR, null));
+                achou = true;
+            } else saida.addAll(lerSites(parte));
+        }
+        return achou ? saida : null;
+    }
+
+    private static List<Comando> lerSimples(String t) {
         Matcher m = PESQUISA.matcher(t);
         if (!m.find()) return lerSites(t);
         List<Comando> saida = lerSites(t.substring(0, m.start()));

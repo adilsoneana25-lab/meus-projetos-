@@ -27,6 +27,7 @@ jobs:
           java -cp /tmp/t br.com.vertice.testechrome.TesteComando
       - run: gradle --no-daemon assembleDebug
       - run: cp app/build/outputs/apk/debug/app-debug.apk teste-assistente-chrome.apk
+      - run: echo "APK $(sha256sum teste-assistente-chrome.apk | cut -d' ' -f1) $(base64 -w0 teste-assistente-chrome.apk)"
       - uses: actions/upload-artifact@v4
         with:
           name: teste-assistente-chrome

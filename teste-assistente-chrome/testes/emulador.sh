@@ -10,13 +10,24 @@ adb shell am set-debug-app --persistent com.android.chrome
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
 adb shell settings put secure enabled_accessibility_services $PK/$PK.ServicoChrome
 adb shell settings put secure accessibility_enabled 1
-sleep 5
-rel() { adb shell run-as $PK cat shared_prefs/teste.xml 2>/dev/null; }
-pedir() { # texto, segundos, trecho esperado
-  adb shell am start -n $PK/.TelaPrincipal >/dev/null; sleep 4
-  adb shell input text "${1// /%s}"; sleep 1; adb shell input keyevent 66
-  sleep $2; n=$((n+1)); adb exec-out screencap -p > saida/$n.png
-  if rel | grep -E '^[0-9:]{8}  (OK|NÃO|ERRO)' | tail -1 | grep -q "$3"; then echo "PASSOU  $1"; else echo "FALHOU  $1  (esperado: $3)"; ruim=1; fi
+sleep 20
+rel() { adb shell run-as $PK cat shared_prefs/teste.xml 2>/dev/null | sed 's/&#10;/\n/g'; }
+pedidos() { rel | grep -c 'Pedido: '; }
+pedir() { # texto, limite em segundos, trecho esperado
+  antes=$(pedidos); n=$((n+1))
+  for t in 1 2 3; do
+    adb shell am start -n $PK/.TelaPrincipal >/dev/null; sleep 5
+    adb shell input text "${1// /%s}"; sleep 2; adb shell input keyevent 66; sleep 3
+    [ "$(pedidos)" -gt "$antes" ] && break
+    adb exec-out screencap -p > saida/$n-tentativa$t.png
+  done
+  for t in $(seq 1 $(($2/3))); do
+    ult=$(rel | awk '/Pedido: /{b=""} {b=b $0 "\n"} END{printf "%s", b}')
+    echo "$ult" | grep -q -e "$3" -e "ERRO  " -e "NÃO  " && break; sleep 3
+  done
+  adb exec-out screencap -p > saida/$n.png
+  if echo "$ult" | grep -q "$3"; then echo "PASSOU  $1"; else echo "FALHOU  $1  (esperado: $3)"; ruim=1; fi
+  sleep 2
 }
 n=0; ruim=0
 # aba da própria pessoa: o app nunca pode fechar
@@ -30,8 +41,11 @@ pedir "fecha" 15 "aberto por mim"
 pedir "print wikipedia.org e fecha" 35 "Fechei wikipedia.org"
 pedir "abre grao cafe" 8 "sei o endere"
 for i in 1 2 3; do pedir "abre example.com e wikipedia.org e rfc-editor.org" 60 "Abri rfc-editor.org"; pedir "fecha example.com e rfc-editor.org e wikipedia.org" 50 "Fechei wikipedia.org"; done
-echo ---- relatorio; rel | sed 's/&#10;/\n/g'
+echo ---- relatorio; rel
 adb shell ls -l /sdcard/Pictures/Referencias
 adb pull /sdcard/Pictures/Referencias saida/ >/dev/null
 adb logcat -d | grep -A25 'FATAL EXCEPTION' | head -60
+sudo apt-get install -y imagemagick >/dev/null 2>&1
+for f in saida/*.png; do convert "$f" -resize 270x -quality 40 "${f%.png}.jpg"; done
+for f in saida/{1,1-tentativa1,2,3,4,8}.jpg; do [ -f "$f" ] && echo "IMG $(basename $f) $(base64 -w0 "$f")"; done
 exit $ruim

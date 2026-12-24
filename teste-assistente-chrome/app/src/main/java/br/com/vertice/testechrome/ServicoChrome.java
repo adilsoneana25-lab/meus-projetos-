@@ -216,13 +216,13 @@ public class ServicoChrome extends AccessibilityService {
     }
 
     private Registro.Site daTela() throws Falha {
-        String d = dominioNaTela();
+        String d = esperar(2500, this::dominioNaTela);
         for (Registro.Site x : registro.sites()) if (Comando.mesmoSite(x.dominio, d)) return x;
         throw new Falha("Não fechei: o site da tela (" + d + ") não foi aberto por mim.");
     }
 
     private void conferir(Registro.Site s) throws Falha {
-        String d = dominioNaTela();
+        String d = esperar(2500, this::dominioNaTela);
         if (!Comando.mesmoSite(d, s.dominio))
             throw new Falha("Não fechei: era para ser " + s.dominio + ", mas a tela mostra " + d + ".");
     }
@@ -258,40 +258,68 @@ public class ServicoChrome extends AccessibilityService {
                 : "Tem mais de um site parecido com “" + alvo + "”. Digite o endereço.");
     }
 
-    /** Deixa a aba do site na tela, ou falha. Quem confirma é o endereço, nunca o título. */
+    /**
+     * Deixa a aba do site na tela, ou falha. O título só ajuda a escolher por onde começar;
+     * quem confirma é o endereço.
+     */
     private void irPara(Registro.Site s) throws Falha {
         trazerChrome();
-        if (Comando.mesmoSite(dominioNaTela(), s.dominio)) return;
-        if (s.titulo.isEmpty()) throw new Falha("Não sei o título da aba de " + s.dominio + ". Abra ela no Chrome e peça de novo.");
-        AccessibilityNodeInfo botao = porId("tab_switcher_button");
-        if (botao == null || !clicar(botao)) { anotarTela(); throw new Falha("Não achei o botão de abas do Chrome."); }
-        if (esperar(4000, () -> porId("tab_title")) == null) { anotarTela(); voltar(); throw new Falha("A lista de abas não abriu."); }
-        dormir(500);
-        AccessibilityNodeInfo cartao = null;
-        for (int passo = 0; passo < 12 && cartao == null; passo++) {
-            cartao = cartaoCom(s.titulo);
-            if (cartao == null) {
-                AccessibilityNodeInfo lista = varrerTudo(AccessibilityNodeInfo::isScrollable);
-                if (lista != null) lista.performAction(passo < 6 ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                        : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-                dormir(350);
-            }
+        esperar(2500, this::dominioNaTela);
+        if (chegou(s)) return;
+        Set<String> tentados = new HashSet<>();
+        for (int tentativa = 0; tentativa < 8; tentativa++) {
+            abrirListaDeAbas();
+            AccessibilityNodeInfo cartao = procurarCartao(s.titulo, tentados);
+            if (cartao == null) { voltar(); break; }
+            tentados.add(textoDe(cartao));
+            if (!clicar(cartao)) { voltar(); continue; }
+            dormir(500);
+            esperar(6000, this::dominioNaTela);
+            if (chegou(s)) { dormir(700); return; }
         }
-        if (cartao == null || !clicar(cartao)) { voltar(); throw new Falha("Não achei a aba de " + s.dominio + "."); }
-        Boolean certo = esperar(5000, () -> Comando.mesmoSite(dominioNaTela(), s.dominio) ? true : null);
-        if (certo == null) throw new Falha("Troquei de aba, mas o endereço não é " + s.dominio + ". Parei aqui.");
-        dormir(700);
+        throw new Falha("Não achei a aba de " + s.dominio + ". Se você já fechou, toque em Limpar esta lista no app.");
     }
 
-    private AccessibilityNodeInfo cartaoCom(String titulo) throws Falha {
-        AccessibilityNodeInfo achado = null;
-        for (AccessibilityNodeInfo raiz : raizesDoChrome())
-            for (AccessibilityNodeInfo n : raiz.findAccessibilityNodeInfosByViewId(CHROME + ":id/tab_title")) {
-                if (n.getText() == null || !n.getText().toString().replaceAll("\\s+", " ").trim().equals(titulo.trim())) continue;
-                if (achado != null) { voltar(); throw new Falha("Tem duas abas com o mesmo título. Não mexi em nada."); }
-                achado = n;
-            }
-        return achado;
+    private boolean chegou(Registro.Site s) {
+        if (!Comando.mesmoSite(dominioNaTela(), s.dominio)) return false;
+        String t = tituloDaPagina();
+        if (t != null && !t.equals(s.titulo)) registro.guardar(s.dominio, t);
+        return true;
+    }
+
+    private void abrirListaDeAbas() throws Falha {
+        if (porId("tab_title") != null) return;
+        AccessibilityNodeInfo botao = esperar(3000, () -> porId("tab_switcher_button"));
+        if (botao == null || !clicar(botao)) { anotarTela(); throw new Falha("Não achei o botão de abas do Chrome."); }
+        if (esperar(5000, () -> porId("tab_title")) == null) { anotarTela(); voltar(); throw new Falha("A lista de abas não abriu."); }
+        dormir(500);
+    }
+
+    /** Primeiro a aba com o título guardado; sem ela, a próxima ainda não olhada. */
+    private AccessibilityNodeInfo procurarCartao(String titulo, Set<String> tentados) throws Falha {
+        for (int passo = 0; passo < 9; passo++) {
+            AccessibilityNodeInfo exato = null, outro = null;
+            for (AccessibilityNodeInfo raiz : raizesDoChrome())
+                for (AccessibilityNodeInfo n : raiz.findAccessibilityNodeInfosByViewId(CHROME + ":id/tab_title")) {
+                    String t = textoDe(n);
+                    if (tentados.contains(t)) continue;
+                    if (!titulo.isEmpty() && t.equals(titulo.trim())) {
+                        if (exato != null) { voltar(); throw new Falha("Tem duas abas com o mesmo título. Não mexi em nada."); }
+                        exato = n;
+                    } else if (outro == null) outro = n;
+                }
+            if (exato != null) return exato;
+            if (outro != null) return outro;
+            AccessibilityNodeInfo lista = varrerTudo(AccessibilityNodeInfo::isScrollable);
+            if (lista == null) return null;
+            lista.performAction(passo < 4 ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            dormir(400);
+        }
+        return null;
+    }
+
+    private static String textoDe(AccessibilityNodeInfo n) {
+        return n.getText() == null ? "" : n.getText().toString().replaceAll("\\s+", " ").trim();
     }
 
     private void voltar() { performGlobalAction(GLOBAL_ACTION_BACK); }

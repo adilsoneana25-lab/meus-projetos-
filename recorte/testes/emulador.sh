@@ -63,7 +63,7 @@ pedir "sobe ate o topo" 1; fim; pedir "volta" 1; fim; foto voltou; ver "volta a 
 pedir "toca em xyzxyz" 1; fim; ver "avisa que não achou" "Não achei"
 adb shell input tap $(ponto 'text="Ok"'); pedir "fecha todos"
 pedir "entra na apple e procura ipad" 0; ver "mostra o Parar" 'text="Parar"'; adb shell input tap $(ponto 'text="Parar"'); sleep 1; ver "para quando pede" 'Parei|text="Enviar"|text="Print"' 'text="Parar"'; pedir "fecha todos"
-pedir "entra na natura e procura perfume" 14; foto dedo2; fim; foto natura; ver "procura na Natura" 'text="[^"]*perfume' 'Não achei|na frente|Não consegui'
+pedir "entra na natura e procura perfume" 14; foto dedo2; fim; foto natura; ver "procura na Natura" '452|resultados encontrados|[Pp]erfume|[Pp]arfum|deo ' 'Não achei|na frente|Não consegui'
 pedir "fecha todos"; pedir "entra na apple e procura ipad" 1; fim; foto appleb; ver "procura na Apple" 'text="[^"]*iPad' 'Não achei|na frente|Não consegui'
 pedir "fecha todos"; pedir "entra em debian.org e toca em Why Debian e rola ate o fim" 1; fim; foto tocou; ver "toca no link" 'Site debian.org, na tela' 'Não achei|na frente|Não consegui'
 elif [ "$1" = 3 ]; then

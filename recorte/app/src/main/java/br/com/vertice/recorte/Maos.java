@@ -71,6 +71,7 @@ final class Maos {
     private static final String CONFERIR = BASE + "var a=ativo(),q=%s;if(!escreve(a))return false;if(a.value!==q){"
             + "Object.getOwnPropertyDescriptor(a.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(a,q);"
             + "a.dispatchEvent(new Event('input',{bubbles:true}));return'mudou';}return true;" + FIM;
+    private static final String TEM_TEXTO = BASE + "return n(document.body?document.body.innerText:'').indexOf(n(%s))>=0;" + FIM;
     /** A busca saiu com só um pedaço da palavra? */
     private static final String PELA_METADE = BASE + "var q=n(%s);return todos(document,[]).some(function(e){if(!escreve(e)||!vis(e)||!RX.test(sinais(e)))return false;"
             + "var v=n(e.value);return v&&v!==q&&q.indexOf(v)===0;});" + FIM;
@@ -273,10 +274,19 @@ final class Maos {
                 if (antes.equals(w.getUrl()) && !carregando.test(w)) w.evaluateJavascript(ENVIAR, null);
                 tela.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(w.getWindowToken(), 0);
                 esperarSite(w, () -> js(w, String.format(Locale.ROOT, PELA_METADE, JSONObject.quote(termo)), m -> {
-                    if (m.equals("true") && outraVez != null) outraVez.run(); else depois(1200, fim);
+                    if (m.equals("true") && outraVez != null) outraVez.run();
+                    else esperarResultado(w, termo, SystemClock.elapsedRealtime() + 8000, fim);
                 }));
             });
         })));
+    }
+
+    /** Antes de rolar, espera a palavra aparecer no texto da página, sinal de que o resultado chegou. */
+    private void esperarResultado(WebView w, String termo, long limite, Runnable fim) {
+        js(w, String.format(Locale.ROOT, TEM_TEXTO, JSONObject.quote(termo)), t -> {
+            if (t.equals("true") || SystemClock.elapsedRealtime() > limite) depois(900, fim);
+            else depois(400, () -> esperarResultado(w, termo, limite, fim));
+        });
     }
 
     /** Alguns sites já buscam enquanto a pessoa digita e apagam letras. Só segue quando a palavra fica inteira. */

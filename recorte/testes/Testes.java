@@ -32,6 +32,13 @@ public class Testes {
         igual(Comando.ler("pesquisa"), "[]");
         igual(new Abas.Aba(Comando.pesquisa("São Paulo & cia")).nome(), "São Paulo & cia");
         igual(Comando.ehPesquisa("https://naogoogle.com/search?q=x"), false);
+        igual(Comando.ler("tira print da imagem da natura"), "[PRINT:natura#IMAGEM]");
+        igual(Comando.ler("print da página inteira da apple"), "[PRINT:apple#PAGINA]");
+        igual(Comando.ler("print do site inteiro"), "[PRINT:null#PAGINA]");
+        igual(Comando.ler("abre natura e tira print da tela toda"), "[ABRIR:natura, PRINT:null#TELA]");
+        igual(Comando.ler("print da imagem e fecha a página"), "[PRINT:null#IMAGEM, FECHAR:null]");
+        igual(Comando.ler("pesquisa bolos e tira print da página inteira"), "[PESQUISAR:bolos, PRINT:null#PAGINA]");
+        igual(Comando.ler("pesquisa imagem de bolo"), "[PESQUISAR:imagem de bolo]");
         igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");

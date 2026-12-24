@@ -33,12 +33,23 @@ pedir "abre example.com e debian.org"; adb shell am force-stop $PK; abrir; ver "
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; ver "gira a tela" 'Site debian.org, na tela'; adb shell settings put system user_rotation 0; sleep 3
 adb shell cmd uimode night yes; sleep 3; abrir; foto escuro; adb shell cmd uimode night no
 pedir "fecha todos"; pedir "print"; ver "print sem site" "Abra um site antes"
-pedir "abre example.com e tira print" 2; ver "abre e tira print" "Print de example.com salvo"; foto print
-adb shell input tap $(ponto 'text="Print"'); ver "botão Print" "Print de example.com salvo"
-pedir "abre naoexiste-recorte-teste.com.br e tira print" 9; ver "não fotografa página com erro" "Tentar de novo" "salvo"
-pedir "fecha naoexiste"
-q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c '^example.com_.*png'); [ "$q" = 2 ] && echo "PASSOU  dois prints na galeria" || { echo "FALHOU  prints na galeria: $q"; ruim=1; }
-adb pull /sdcard/Pictures/Referencias/$(adb shell ls /sdcard/Pictures/Referencias | tr -d '\r' | head -1) saida/arquivo.png >/dev/null
+tocar() { adb shell input tap $(ponto "$1"); sleep ${2:-2}; }
+galeria() { q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c "$1"); [ "$q" -ge "$2" ] && echo "PASSOU  na galeria: $1" || { echo "FALHOU  na galeria: $1 ($q)"; ruim=1; }; }
+puxar() { adb pull "/sdcard/Pictures/Referencias/$(adb shell ls -t /sdcard/Pictures/Referencias | tr -d '\r' | grep "$1" | head -1)" saida/$2 >/dev/null; }
+pedir "abre example.com e tira print da tela" 2; ver "print da tela" "Print de example.com salvo"; galeria "example.com_tela" 1
+pedir "fecha"; pedir "abre naoexiste-recorte-teste.com.br e tira print da pagina" 9; ver "não fotografa página com erro" "Tentar de novo" "salv"; pedir "fecha"
+pedir "abre debian.org" 9; tocar 'text="Print"'; ver "pergunta o que salvar" "Uma imagem do site"; foto pergunta
+tocar 'text="A página inteira"' 3; foto fotografando
+for t in $(seq 1 15); do tela | grep -q "Página inteira de debian.org" && break; sleep 1; done; [ $t -lt 15 ] && echo "PASSOU  página inteira" || { echo "FALHOU  página inteira"; ruim=1; }
+galeria "debian.org_pagina" 1; puxar debian.org_pagina pagina.jpg.png
+sleep 6; pedir "print da imagem" 3; ver "modo imagem" "Toque na imagem"; foto escolher
+adb shell input swipe 540 1500 540 1100 600; sleep 2; adb shell input tap 540 1150; sleep 2; foto marcada
+ver "marcou" "puxe os cantos|Puxe os cantos"
+tocar 'text="Salvar imagem"' 1; ver "salva a imagem" "Imagem de debian.org salva"; galeria "debian.org_imagem" 1; puxar debian.org_imagem imagem.png
+sleep 5; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
+pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
+pedir "fecha"; pedir "abre apple" 9; pedir "print da pagina inteira" 75; foto applefim; galeria "apple.com_pagina" 1; puxar apple.com_pagina.*_1 applepag.png
+pedir "fecha"; pedir "abre example.com" 6
 adb shell input tap $(ponto 'content-desc="Falar o pedido"'); sleep 5; foto voz
 adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity'; adb shell input keyevent 4; sleep 2; abrir; ver "volta da voz" 'Site example.com, na tela'
 pedir "abre apple e o drive" 6
@@ -52,5 +63,5 @@ pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Ch
 pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in vazio limite print arquivo voz escuro pesquisa apple $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 300x -quality 45 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in pergunta fotografando pagina.jpg escolher marcada imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

@@ -228,7 +228,7 @@ public class TelaPrincipal extends Activity {
     private boolean ehOutroApp(Comando c) {
         if (c.tipo != Comando.Tipo.ABRIR || c.alvo == null || c.alvo.equals(Comando.TODOS)) return false;
         if (c.app || Comando.pacote(c.alvo) != null) return true;
-        return Comando.endereco(c.alvo) == null && abas.achar(c.alvo) == null && !Comando.acharApp(c.alvo, nomes(instalados())).isEmpty();
+        return Comando.endereco(c.alvo) == null && abas.achar(c.alvo).isEmpty() && !Comando.acharApp(c.alvo, nomes(instalados())).isEmpty();
     }
 
     private List<ResolveInfo> instalados() {
@@ -494,7 +494,7 @@ public class TelaPrincipal extends Activity {
 
     private String mostrar(String alvo) {
         if (alvo == null || alvo.equals(Comando.TODOS)) return "Faço um site por vez. Qual deles?";
-        if (Comando.pacote(alvo) != null && abas.achar(alvo) == null) return "Para isso, digite: abre o " + alvo;
+        if (Comando.pacote(alvo) != null && abas.achar(alvo).isEmpty()) return "Para isso, digite: abre o " + alvo;
         List<Abas.Aba> l = abas.achar(alvo);
         if (l.size() != 1) return naoSei(alvo, l);
         abas.atual = l.get(0);
@@ -504,7 +504,7 @@ public class TelaPrincipal extends Activity {
 
     private String fechar(String alvo) {
         if (abas.lista.isEmpty()) return "Não tem nenhum site aberto.";
-        if (Comando.pacote(alvo) != null && abas.achar(alvo) == null) return "Esse é outro app. Feche por ele.";
+        if (Comando.pacote(alvo) != null && abas.achar(alvo).isEmpty()) return "Esse é outro app. Feche por ele.";
         if (alvo == null) fecharAba(abas.atual);
         else if (alvo.equals(Comando.TODOS)) for (Abas.Aba a : new ArrayList<>(abas.lista)) fecharAba(a);
         else {

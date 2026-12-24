@@ -1,5 +1,7 @@
 package br.com.vertice.recorte;
 
+import java.util.*;
+
 public class Testes {
     static int falhas = 0;
     static void igual(Object obtido, Object esperado) {

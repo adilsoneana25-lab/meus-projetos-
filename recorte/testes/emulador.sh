@@ -32,7 +32,7 @@ pedir "abre example.com e debian.org"; adb shell am force-stop $PK; abrir; ver "
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; ver "gira a tela" 'Site debian.org, na tela'; adb shell settings put system user_rotation 0; sleep 3
 adb shell cmd uimode night yes; sleep 3; abrir; foto escuro; adb shell cmd uimode night no
 pedir "fecha todos"; pedir "print"; ver "print sem site" "Abra um site antes"
-pedir "abre example.com e tira print" 9; ver "abre e tira print" "Print de example.com salvo"; foto print
+pedir "abre example.com e tira print" 2; ver "abre e tira print" "Print de example.com salvo"; foto print
 adb shell input tap $(ponto 'text="Print"'); ver "botão Print" "Print de example.com salvo"
 pedir "abre naoexiste-recorte-teste.com.br e tira print" 9; ver "não fotografa página com erro" "Tentar de novo" "salvo"
 pedir "fecha naoexiste"

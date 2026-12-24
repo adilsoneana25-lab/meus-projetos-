@@ -8,6 +8,7 @@ adb shell dumpsys package com.android.chrome | grep versionName | head -1
 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
+adb shell am start -n $PK/.TelaPrincipal >/dev/null; sleep 6; adb exec-out screencap -p > saida/tela-desligado.png
 adb shell settings put secure enabled_accessibility_services $PK/$PK.ServicoChrome
 adb shell settings put secure accessibility_enabled 1
 sleep 20
@@ -40,12 +41,24 @@ adb shell am start -a android.intent.action.VIEW -d https://www.iana.org/about c
 pedir "fecha" 15 "aberto por mim"
 pedir "print wikipedia.org e fecha" 35 "Fechei wikipedia.org"
 pedir "abre grao cafe" 8 "sei o endere"
+# digitando no painel por cima do Chrome
+flutuante() { # texto, trecho esperado, nome da foto
+  adb shell input tap 944 1264; sleep 3; adb shell input text "${1// /%s}"; sleep 2
+  adb exec-out screencap -p > saida/$3.png; adb shell input keyevent 66
+  for t in $(seq 1 20); do ult=$(rel | awk '/Pedido: /{b=""} {b=b $0 "\n"} END{printf "%s", b}'); echo "$ult" | grep -q -e "$2" -e "NÃO  " && break; sleep 2; done
+  if echo "$ult" | grep -q "$2"; then echo "PASSOU  painel: $1"; else echo "FALHOU  painel: $1"; ruim=1; fi; sleep 3
+}
+adb shell am start -a android.intent.action.VIEW -d https://www.iana.org/domains com.android.chrome >/dev/null; sleep 8
+flutuante "abre example.com e wikipedia.org" "Abri wikipedia.org" painel1
+flutuante "print" "Print salvo" painel2
+flutuante "fecha wikipedia.org e example.com" "Fechei example.com" painel3
 for i in 1 2 3; do pedir "abre example.com e wikipedia.org e rfc-editor.org" 60 "Abri rfc-editor.org"; pedir "fecha example.com e rfc-editor.org e wikipedia.org" 50 "Fechei wikipedia.org"; done
 echo ---- relatorio; rel
 adb shell ls -l /sdcard/Pictures/Referencias
 adb pull /sdcard/Pictures/Referencias saida/ >/dev/null
 adb logcat -d | grep -A25 'FATAL EXCEPTION' | head -60
+adb shell am start -n $PK/.TelaPrincipal >/dev/null; sleep 4; adb exec-out screencap -p > saida/tela-ligado.png
 sudo apt-get install -y imagemagick >/dev/null 2>&1
 for f in saida/*.png; do convert "$f" -resize 270x -quality 40 "${f%.png}.jpg"; done
-for f in saida/{1,1-tentativa1,2,3,4,8}.jpg; do [ -f "$f" ] && echo "IMG $(basename $f) $(base64 -w0 "$f")"; done
+for f in saida/{tela-desligado,tela-ligado,painel1,painel2,1}.jpg; do [ -f "$f" ] && echo "IMG $(basename $f) $(base64 -w0 "$f")"; done
 exit $ruim

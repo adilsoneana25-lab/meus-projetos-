@@ -30,9 +30,8 @@ final class PainelFlutuante {
             recado.setPadding(p, p, p, p);
             recado.setOnClickListener(v -> tirarRecado());
             WindowManager.LayoutParams l = janela(-1, false);
-            l.gravity = Gravity.BOTTOM;
+            l.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
             l.y = Visual.dp(s, 24);
-            l.horizontalMargin = 0.04f;
             l.width = s.getResources().getDisplayMetrics().widthPixels - Visual.dp(s, 32);
             wm.addView(recado, l);
             View este = recado;

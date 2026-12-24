@@ -22,7 +22,7 @@ galeria() { q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c "$1"); [ "$q
 puxar() { adb pull "/sdcard/Pictures/Referencias/$(adb shell ls -t /sdcard/Pictures/Referencias | tr -d '\r' | grep "$1" | head -1)" saida/$2 >/dev/null; }
 frente() { sleep 4; if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; then echo "PASSOU  $2"; else echo "FALHOU  $2"; ruim=1; fi; }
 memoria() { echo "MEMORIA $1 $(adb shell dumpsys meminfo $PK | grep -m1 "TOTAL PSS" | awk '{print int($3/1024)}') MB"; }
-if [ "$1" != 2 ]; then
+if [ "$1" = 1 ]; then
 abrir; ver "tela vazia" "Abra até 3 sites"; foto vazio
 pedir "abre example.com e debian.org"; ver "abre dois" 'Site debian.org, na tela'; ver "guarda o primeiro" 'content-desc="Site example.com"'; foto dois
 pedir "mostra example"; ver "troca por nome" 'Site example.com, na tela'
@@ -54,6 +54,14 @@ tocar 'text="Concluir"' 1; ver "conclui" "2 imagens de debian.org salvas"; galer
 sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
+elif [ "$1" = 3 ]; then
+abrir; foto vazio
+pedir "abre o maps" 5; frente com.google.android.apps.maps "abre o Maps"; abrir
+pedir "abre waze"; ver "avisa que falta o app" "Não achei o app waze"; foto faltaapp
+pedir "abre o app calendar" 5; frente com.google.android.calendar "abre app pelo nome"; abrir
+pedir "abre photos" 5; frente com.google.android.apps.photos "abre app sem dizer app"; abrir
+pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
+pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
 else
 abrir; pedir "abre apple" 9; memoria antes
 for v in 1 2 3; do
@@ -68,12 +76,6 @@ if adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResu
 foto drive; abrir; pedir "fecha todos"
 pedir "pesquisa confeitaria sao paulo" 10; ver "pesquisa assunto" 'text="confeitaria sao paulo"'; foto pesquisa
 pedir "pesquisa perfume" 8; ver "reaproveita a aba" 'text="perfume"' 'text="confeitaria sao paulo"'
-pedir "abre o maps" 5; frente com.google.android.apps.maps "abre o Maps"; abrir
-pedir "abre waze"; ver "avisa que falta o app" "Não achei o app waze"; foto faltaapp
-pedir "abre o app calendar" 5; frente com.google.android.calendar "abre app pelo nome"; abrir
-pedir "abre photos" 5; frente com.google.android.apps.photos "abre app sem dizer app"; abrir
-pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
-pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
 pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40

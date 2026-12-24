@@ -21,7 +21,6 @@ public class TelaPrincipal extends Activity {
 
     private final Abas abas = new Abas();
     private final Map<Abas.Aba, WebView> paginas = new HashMap<>();
-    private final Handler h = new Handler(Looper.getMainLooper());
     private LinearLayout faixa;
     private FrameLayout palco;
     private View vazio;
@@ -266,16 +265,14 @@ public class TelaPrincipal extends Activity {
         carregando.setVisibility(p < 100 ? View.VISIBLE : View.INVISIBLE);
     }
 
-    private void avisar(String t) { avisar(t, "Ok", this::esconderAviso, 7000); }
-    private void avisar(String t, String acao, Runnable r, long tempo) {
+    private void avisar(String t) { avisar(t, "Ok", this::esconderAviso); }
+    private void avisar(String t, String acao, Runnable r) {
         avisoTexto.setText(t);
         avisoAcao.setText(acao);
         avisoAcao.setOnClickListener(v -> r.run());
         aviso.setVisibility(View.VISIBLE);
-        h.removeCallbacksAndMessages(null);
-        if (tempo > 0) h.postDelayed(this::esconderAviso, tempo);
     }
-    private void esconderAviso() { h.removeCallbacksAndMessages(null); aviso.setVisibility(View.GONE); }
+    private void esconderAviso() { aviso.setVisibility(View.GONE); }
 
     // ---------- páginas ----------
 
@@ -316,7 +313,7 @@ public class TelaPrincipal extends Activity {
             @Override public void onReceivedSslError(WebView v, SslErrorHandler t, SslError e) { t.cancel(); }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 fecharAba(a);
-                avisar(a.dominio() + " ficou pesado demais e fechou.", "Abrir de novo", () -> executar("abre " + a.dominio()), 0);
+                avisar(a.dominio() + " ficou pesado demais e fechou.", "Abrir de novo", () -> executar("abre " + a.dominio()));
                 return true;
             }
         });
@@ -332,7 +329,7 @@ public class TelaPrincipal extends Activity {
             esconderAviso();
             WebView w = paginas.get(a);
             if (w != null) w.loadUrl(a.url);
-        }, 0);
+        });
     }
 
     // ---------- ciclo de vida ----------
@@ -348,7 +345,6 @@ public class TelaPrincipal extends Activity {
         if (w != null) w.onResume();
     }
     @Override protected void onDestroy() {
-        h.removeCallbacksAndMessages(null);
         for (WebView w : paginas.values()) { palco.removeView(w); w.destroy(); }
         paginas.clear();
         super.onDestroy();

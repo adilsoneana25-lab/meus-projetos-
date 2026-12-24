@@ -1,7 +1,9 @@
 package br.com.vertice.recorte;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.media.AudioManager;
 import android.os.*;
 import android.speech.*;
@@ -29,6 +31,9 @@ final class Voz {
     private SpeechRecognizer ouvido;
     private boolean ligada, visivel, falando, atendendo, escutando, mudo;
     private int falhas, vez;
+    /** Jeitos de entender a voz, do preferido ao último: no próprio celular, pela internet e pelo app Google. */
+    private final List<ComponentName> servicos = new ArrayList<>();
+    private int jeito;
 
     Voz(Activity tela, Handler h, Ouvinte ouvinte) { this.tela = tela; this.h = h; this.ouvinte = ouvinte; }
 
@@ -72,6 +77,12 @@ final class Voz {
 
     void ligar() {
         if (!SpeechRecognizer.isRecognitionAvailable(tela)) { ouvinte.desligou("Este celular não tem reconhecimento de voz ligado. Instale ou ative o app Google."); return; }
+        servicos.clear();
+        servicos.add(null); // o padrão do celular, sem internet
+        servicos.add(null); // o padrão do celular, do jeito que ele quiser
+        for (ResolveInfo r : tela.getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0))
+            if (r.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox")) servicos.add(new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name));
+        jeito = 0;
         ligada = true;
         falhas = 0;
         escutar(100);
@@ -106,7 +117,8 @@ final class Voz {
     private void comecarAgora() {
         if (!ligada || !visivel || falando || escutando) return;
         if (ouvido == null) {
-            ouvido = SpeechRecognizer.createSpeechRecognizer(tela);
+            ComponentName s = servicos.get(jeito);
+            ouvido = s == null ? SpeechRecognizer.createSpeechRecognizer(tela) : SpeechRecognizer.createSpeechRecognizer(tela, s);
             ouvido.setRecognitionListener(new Escuta());
         }
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -115,7 +127,7 @@ final class Voz {
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, tela.getPackageName());
         // Esperando o chamado, prefere entender no próprio celular; no pedido, usa o melhor que houver.
-        if (!atendendo) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        if (!atendendo && jeito == 0) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         escutando = true;
         if (!atendendo) silenciar(true); // tira o bipe que o Android toca a cada volta
         ouvinte.ouvindo(atendendo, null);
@@ -167,10 +179,25 @@ final class Voz {
             terminou();
             if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { falhas = 0; vazio(); return; }
             if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { desligar(); ouvinte.desligou("Sem a permissão do microfone eu não consigo escutar."); return; }
-            if (e == 12 || e == 13) { desligar(); ouvinte.desligou("Falta o português no reconhecimento de voz. Baixe nos ajustes do app Google."); return; }
-            if (++falhas > 6) { desligar(); ouvinte.desligou("O reconhecimento de voz parou. Confira a internet e ligue de novo."); return; }
+            if (e == 12 || e == 13) { // este jeito não tem o português
+                if (outroJeito()) return;
+                desligar();
+                ouvinte.desligou("O reconhecimento de voz deste celular está sem o português. Baixe em Ajustes, na parte de idiomas e voz, e ligue de novo.");
+                return;
+            }
+            if (++falhas > 6) {
+                falhas = 0;
+                if (outroJeito()) return;
+                desligar(); ouvinte.desligou("O reconhecimento de voz parou. Confira a internet e ligue de novo."); return; }
             if (ouvido != null) { ouvido.destroy(); ouvido = null; }
             escutar(700L * falhas);
+        }
+        private boolean outroJeito() {
+            if (jeito + 1 >= servicos.size()) return false;
+            jeito++;
+            if (ouvido != null) { ouvido.destroy(); ouvido = null; }
+            escutar(300);
+            return true;
         }
         private void terminou() { escutando = false; h.removeCallbacks(travou); silenciar(false); }
         private void vazio() {

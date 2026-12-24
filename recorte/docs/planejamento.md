@@ -13,7 +13,7 @@
 - Fora por enquanto: WhatsApp, IA paga e Play Store.
 
 **Limites do projeto**
-- Única permissão: `android.permission.INTERNET`. O build falha se aparecer outra.
+- Permissões: `INTERNET` e `RECORD_AUDIO` (microfone, desde a 0.8). O build falha se aparecer outra.
 - Android 11 ou mais novo (minSdk 30). Só endereços https.
 
 **Etapas (uma aprovação em cada)**

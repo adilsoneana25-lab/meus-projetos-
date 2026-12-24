@@ -280,6 +280,7 @@ public class TelaPrincipal extends Activity {
         if (Assistente.ehDesligar(texto) || Assistente.ehLigar(texto)) {
             campo.setText("");
             if (Assistente.ehLigar(texto) != voz.ligada()) trocarAssistente();
+            else avisar(voz.ligada() ? "O assistente já está ligado." : "O assistente já está desligado.");
             return;
         }
         String resposta = Assistente.responder(texto, java.util.Calendar.getInstance());

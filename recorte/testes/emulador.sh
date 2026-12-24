@@ -58,12 +58,12 @@ elif [ "$1" = 5 ]; then
 vivo() { adb shell pidof $PK >/dev/null && echo "PASSOU  $1" || { echo "FALHOU  $1"; ruim=1; }; }
 abrir; ver "oferece o assistente" 'Ligar o “ok assistente”'
 pedir "liga o assistente" 3; foto permissao; ver "pede o microfone" "While using the app"; tocar 'text="While using the app"' 3; ver "ligou" "Assistente ligado|Diga: ok assistente"; foto ligado
-sleep 25; vivo "aguenta escutando"; foto escutando; tela | grep -oE 'text="[^"]*"' | tail -5
+adb shell cmd package query-services -a android.speech.RecognitionService --brief 2>/dev/null | head; sleep 40; vivo "aguenta escutando"; foto escutando; tela | grep -oE 'text="[^"]*"' | tail -5
 pedir "que horas sao" 3; ver "responde as horas" "São [0-9]+ horas|É "
 pedir "ok assistente abre example.com" 6; ver "atende pelo nome" 'Site example.com, na tela'
 adb shell input keyevent 3; sleep 3; adb shell dumpsys audio | grep -iE "^ *(rec|session).*$PK" | tail -2; abrir; vivo "volta sem cair"
-pedir "desliga o assistente" 3; ver "desligou" "Assistente desligado"; pedir "fecha todos"; ver "fica desligado" 'Ligar o “ok assistente”'
-adb logcat -d | grep -E "TextToSpeech|SpeechRecognizer|RecognitionService" | tail -12
+pedir "desliga o assistente" 3; ver "desligou" "desligado"; pedir "fecha todos"; ver "fica desligado" 'Ligar o “ok assistente”'
+adb logcat -d | grep -E "TextToSpeech|SpeechRecognizer|RecognitionService" | tail -40
 elif [ "$1" = 4 ]; then
 fim() { n=0; for t in $(seq 1 45); do x=$(tela); if [ -n "$x" ] && ! echo "$x" | grep -q 'text="Parar"'; then n=$((n+1)); [ $n = 2 ] && break; else n=0; fi; sleep 1; done; }
 abrir

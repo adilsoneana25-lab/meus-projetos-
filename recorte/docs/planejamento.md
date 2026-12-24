@@ -31,3 +31,4 @@
 - Botão do site que abre outro app: não abre, avisa.
 - Página pesada que derruba o navegador interno: fecha só aquela aba e avisa.
 - Girar a tela ou voltar depois: as abas continuam na lista.
+

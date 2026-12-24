@@ -70,7 +70,13 @@ final class PainelFlutuante {
     private void fechar() { aberto = false; desenhar(); }
 
     private View painel() {
-        LinearLayout c = new LinearLayout(s);
+        LinearLayout c = new LinearLayout(s) {
+            @Override public boolean dispatchKeyEvent(KeyEvent k) {
+                if (k.getKeyCode() != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(k);
+                if (k.getAction() == KeyEvent.ACTION_UP) h.post(PainelFlutuante.this::fechar);
+                return true;
+            }
+        };
         c.setOrientation(LinearLayout.VERTICAL);
         c.setBackground(Visual.caixa(s, R.color.fundo, 16));
         int p = Visual.dp(s, 12);
@@ -78,7 +84,7 @@ final class PainelFlutuante {
         EditText e = Visual.campo(s, s::executar);
         c.addView(e, Visual.largura(s, 0));
         LinearLayout linha = new LinearLayout(s);
-        String[][] botoes = {{"Tirar print", "print"}, {"Fechar este site", "fecha"}};
+        String[][] botoes = {{"Tirar print", "print"}, {"Fechar site", "fecha"}};
         for (String[] b : botoes) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.setMarginEnd(Visual.dp(s, 8));

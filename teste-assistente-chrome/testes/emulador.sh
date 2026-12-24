@@ -43,8 +43,14 @@ pedir "print wikipedia.org e fecha" 35 "Fechei wikipedia.org"
 pedir "abre grao cafe" 8 "sei o endere"
 # digitando no painel por cima do Chrome
 flutuante() { # texto, trecho esperado, nome da foto
-  adb shell input tap 944 1264; sleep 3; adb shell input text "${1// /%s}"; sleep 2
-  adb exec-out screencap -p > saida/$3.png; adb shell input keyevent 66
+  certos=$(rel | grep -c "Pedido: $1\$")
+  for t in 1 2 3; do
+    adb shell input tap 944 1264; sleep 5
+    for p in $1; do adb shell input text "$p%s"; sleep 1; done
+    adb exec-out screencap -p > saida/$3.png; adb shell input keyevent 66; sleep 3
+    [ "$(rel | grep -c "Pedido: $1\$")" -gt "$certos" ] && break
+    adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2 # fecha teclado e painel
+  done
   for t in $(seq 1 20); do ult=$(rel | awk '/Pedido: /{b=""} {b=b $0 "\n"} END{printf "%s", b}'); echo "$ult" | grep -q -e "$2" -e "NÃO  " && break; sleep 2; done
   if echo "$ult" | grep -q "$2"; then echo "PASSOU  painel: $1"; else echo "FALHOU  painel: $1"; ruim=1; fi; sleep 3
 }

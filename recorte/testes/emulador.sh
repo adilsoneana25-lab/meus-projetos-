@@ -1,5 +1,6 @@
 #!/bin/bash
 # Usa o app como uma pessoa: toca no campo, digita, aperta enter e lê o que ficou na tela.
+adb() { timeout 60 "$(which adb)" "$@"; } # se o celular virtual travar, segue em frente
 PK=br.com.vertice.recorte; ruim=0; mkdir -p saida
 adb install -r recorte.apk
 adb shell settings put secure show_ime_with_hard_keyboard 0

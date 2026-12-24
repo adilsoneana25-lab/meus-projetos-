@@ -68,11 +68,15 @@ if adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResu
 foto drive; abrir; pedir "fecha todos"
 pedir "pesquisa confeitaria sao paulo" 10; ver "pesquisa assunto" 'text="confeitaria sao paulo"'; foto pesquisa
 pedir "pesquisa perfume" 8; ver "reaproveita a aba" 'text="perfume"' 'text="confeitaria sao paulo"'
+pedir "abre o maps" 5; frente com.google.android.apps.maps "abre o Maps"; abrir
+pedir "abre waze"; ver "avisa que falta o app" "Não achei o app waze"; foto faltaapp
+pedir "abre o app calendar" 5; frente com.google.android.calendar "abre app pelo nome"; abrir
+pedir "abre photos" 5; frente com.google.android.apps.photos "abre app sem dizer app"; abrir
 pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
 pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
 pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

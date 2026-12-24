@@ -2,6 +2,7 @@ package br.com.vertice.recorte;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.ResolveInfo;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.*;
@@ -20,8 +21,6 @@ import android.widget.*;
 import java.util.*;
 
 public class TelaPrincipal extends Activity {
-    private static final String DRIVE = "com.google.android.apps.docs";
-    private static final String CHROME = "com.android.chrome";
     private static final int VOZ = 1;
     private enum Estado { CARREGANDO, PRONTA, FALHOU }
 
@@ -144,7 +143,7 @@ public class TelaPrincipal extends Activity {
         TextView s = texto("Digite o pedido lá embaixo ou toque no microfone e fale. Para testar, toque num exemplo:", 16, R.color.apoio);
         s.setPadding(0, dp(8), 0, dp(12));
         c.addView(s);
-        for (String e : new String[]{"abre apple e natura", "pesquisa sites de confeitaria", "abre awwwards e tira print", "abre o drive"}) {
+        for (String e : new String[]{"abre apple e natura", "pesquisa sites de confeitaria", "abre awwwards e tira print", "abre o waze"}) {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(52));
             l.topMargin = dp(8);
             Button b = botao(e, false, () -> executar(e));
@@ -205,7 +204,7 @@ public class TelaPrincipal extends Activity {
     private void rodar(Deque<Comando> fila, String texto, List<Intent> fora) {
         while (!fila.isEmpty()) {
             Comando c = fila.poll();
-            if (c.noChrome || c.tipo == Comando.Tipo.ABRIR && (Comando.ehDrive(c.alvo) || Comando.ehChrome(c.alvo))) {
+            if (c.noChrome || ehOutroApp(c)) {
                 String erro = outroApp(c, fora);
                 if (erro != null) { avisar(erro); return; }
                 continue;
@@ -225,16 +224,47 @@ public class TelaPrincipal extends Activity {
         for (Intent i : fora) startActivity(i); // por último, porque sai do Recorte
     }
 
-    /** Prepara a abertura do Drive ou do Chrome. Devolve o erro, se houver. */
+    /** Site conhecido ou endereço abre no Recorte; os outros nomes são procurados entre os apps do celular. */
+    private boolean ehOutroApp(Comando c) {
+        if (c.tipo != Comando.Tipo.ABRIR || c.alvo == null || c.alvo.equals(Comando.TODOS)) return false;
+        if (c.app || Comando.pacote(c.alvo) != null) return true;
+        return Comando.endereco(c.alvo) == null && abas.achar(c.alvo) == null && !Comando.acharApp(c.alvo, nomes(instalados())).isEmpty();
+    }
+
+    private List<ResolveInfo> instalados() {
+        List<ResolveInfo> l = new ArrayList<>(getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0));
+        l.removeIf(r -> r.activityInfo.packageName.equals(getPackageName()));
+        return l;
+    }
+    private List<String> nomes(List<ResolveInfo> l) {
+        List<String> n = new ArrayList<>();
+        for (ResolveInfo r : l) n.add(r.loadLabel(getPackageManager()).toString());
+        return n;
+    }
+
+    /** Prepara a abertura de outro app. Devolve o erro, se houver. */
     private String outroApp(Comando c, List<Intent> fora) {
-        boolean drive = !c.noChrome && Comando.ehDrive(c.alvo);
-        Intent i = getPackageManager().getLaunchIntentForPackage(drive ? DRIVE : CHROME);
-        if (i == null) return drive ? "O app do Google Drive não está instalado." : "O Chrome não está instalado ou está desativado.";
         if (c.noChrome) {
+            if (getPackageManager().getLaunchIntentForPackage(Comando.CHROME) == null) return "O Chrome não está instalado ou está desativado.";
             String url = c.tipo == Comando.Tipo.PESQUISAR ? Comando.pesquisa(c.alvo) : Comando.endereco(c.alvo);
             if (url == null) return semEndereco(c.alvo);
-            i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(CHROME).putExtra("create_new_tab", true);
+            fora.add(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(Comando.CHROME).putExtra("create_new_tab", true));
+            return null;
         }
+        String pacote = Comando.pacote(c.alvo);
+        if (pacote == null) {
+            List<ResolveInfo> todos = instalados();
+            List<String> nomes = nomes(todos);
+            List<Integer> achados = Comando.acharApp(c.alvo, nomes);
+            if (achados.size() > 1) {
+                Set<String> quais = new LinkedHashSet<>();
+                for (int i : achados) quais.add(nomes.get(i));
+                if (quais.size() > 1) return "Achei mais de um app: " + String.join(", ", quais) + ". Digite o nome completo.";
+            }
+            if (!achados.isEmpty()) pacote = todos.get(achados.get(0)).activityInfo.packageName;
+        }
+        Intent i = pacote == null ? null : getPackageManager().getLaunchIntentForPackage(pacote);
+        if (i == null) return "Não achei o app " + c.alvo + " neste celular. Veja se ele está instalado.";
         fora.add(i);
         return null;
     }
@@ -464,7 +494,7 @@ public class TelaPrincipal extends Activity {
 
     private String mostrar(String alvo) {
         if (alvo == null || alvo.equals(Comando.TODOS)) return "Faço um site por vez. Qual deles?";
-        if (Comando.ehDrive(alvo) || Comando.ehChrome(alvo)) return "Para isso, digite: abre o " + alvo;
+        if (Comando.pacote(alvo) != null && abas.achar(alvo) == null) return "Para isso, digite: abre o " + alvo;
         List<Abas.Aba> l = abas.achar(alvo);
         if (l.size() != 1) return naoSei(alvo, l);
         abas.atual = l.get(0);
@@ -474,7 +504,7 @@ public class TelaPrincipal extends Activity {
 
     private String fechar(String alvo) {
         if (abas.lista.isEmpty()) return "Não tem nenhum site aberto.";
-        if (Comando.ehDrive(alvo) || Comando.ehChrome(alvo)) return "Esse é outro app. Feche por ele.";
+        if (Comando.pacote(alvo) != null && abas.achar(alvo) == null) return "Esse é outro app. Feche por ele.";
         if (alvo == null) fecharAba(abas.atual);
         else if (alvo.equals(Comando.TODOS)) for (Abas.Aba a : new ArrayList<>(abas.lista)) fecharAba(a);
         else {

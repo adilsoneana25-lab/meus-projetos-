@@ -20,12 +20,14 @@ final class Comando {
     /** Pediu "no chrome": abre no app do Chrome, não no Recorte. */
     final boolean noChrome;
     final Modo modo;
+    /** Disse "app": procura entre os apps do celular antes dos sites. */
+    boolean app;
 
     Comando(Tipo tipo, String alvo) { this(tipo, alvo, false); }
     Comando(Tipo tipo, String alvo, boolean noChrome) { this(tipo, alvo, noChrome, Modo.ESCOLHER); }
     Comando(Tipo tipo, String alvo, boolean noChrome, Modo modo) { this.tipo = tipo; this.alvo = alvo; this.noChrome = noChrome; this.modo = modo; }
 
-    @Override public String toString() { return tipo + ":" + alvo + (noChrome ? "@chrome" : "") + (modo == Modo.ESCOLHER ? "" : "#" + modo); }
+    @Override public String toString() { return tipo + ":" + alvo + (noChrome ? "@chrome" : "") + (app ? "@app" : "") + (modo == Modo.ESCOLHER ? "" : "#" + modo); }
 
     /** Pesquisa vale no começo ou depois de "e"/vírgula; o resto da frase é o assunto, mesmo com "e" no meio. */
     private static final Pattern PESQUISA = Pattern.compile(
@@ -87,7 +89,7 @@ final class Comando {
     private static List<Comando> lerSites(String texto) {
         List<Comando> saida = new ArrayList<>();
         Tipo tipo = null;
-        boolean teveAlvo = false;
+        boolean teveAlvo = false, app = false;
         int inicio = 0;
         Modo modo = Modo.ESCOLHER;
         StringBuilder nome = new StringBuilder();
@@ -105,10 +107,13 @@ final class Comando {
                         n = n.substring(0, n.length() - 7);
                         for (int k = saida.size() - 1; k >= inicio; k--) saida.set(k, new Comando(tipo, saida.get(k).alvo, true));
                     }
-                    saida.add(new Comando(tipo, n, chrome));
+                    Comando c = new Comando(tipo, n, chrome);
+                    c.app = app && tipo == Tipo.ABRIR && !chrome;
+                    saida.add(c);
                     teveAlvo = true;
                 }
                 nome.setLength(0);
+                app = false;
                 if ((fim || novo != null) && tipo != null && !teveAlvo) saida.add(new Comando(tipo, null));
                 if ((fim || novo != null) && tipo == Tipo.PRINT)
                     for (int k = inicio; k < saida.size(); k++) saida.set(k, new Comando(tipo, saida.get(k).alvo, false, modo));
@@ -116,6 +121,7 @@ final class Comando {
             } else if (tipo == Tipo.PRINT && p.matches("imagem|imagens|foto|figura")) { modo = Modo.IMAGEM;
             } else if (tipo == Tipo.PRINT && p.matches("pagina|inteira|inteiro|toda|todo|completa|completo")) { if (modo != Modo.TELA) modo = Modo.PAGINA;
             } else if (tipo == Tipo.PRINT && p.equals("tela")) { modo = Modo.TELA;
+            } else if (p.matches("app|apps|aplicativo")) { app = true;
             } else if (tipo != null && p.matches("tudo|todos|todas")) {
                 nome.setLength(0);
                 nome.append(TODOS);
@@ -127,10 +133,33 @@ final class Comando {
         return saida;
     }
 
-    static boolean ehChrome(String alvo) { return alvo != null && limpar(alvo).matches("(google )?chrome"); }
+    static boolean ehChrome(String alvo) { return CHROME.equals(pacote(alvo)); }
 
-    static boolean ehDrive(String alvo) {
-        return alvo != null && limpar(alvo).matches("(google )?drive|(https://)?drive\\.google\\.com/?");
+    static final String CHROME = "com.android.chrome";
+
+    /** Apps que abrem pelo nome sem dizer "app", com os jeitos que o ditado costuma escrever. null = não é um deles. */
+    static String pacote(String alvo) {
+        if (alvo == null) return null;
+        String a = limpar(alvo);
+        if (a.matches("(google )?chrome")) return CHROME;
+        if (a.matches("(google )?drive|(https://)?drive\\.google\\.com/?")) return "com.google.android.apps.docs";
+        if (a.matches("(google )?(maps?|mapas?)")) return "com.google.android.apps.maps";
+        if (a.matches("waze|waise|waize|uaze|weize|ueize")) return "com.waze";
+        if (a.matches("e?spotify|spotfy|spotifi|e?spotifai")) return "com.spotify.music";
+        return null;
+    }
+
+    /** Posições dos apps com esse nome: o nome igual ganha; senão, os que têm essas palavras. */
+    static List<Integer> acharApp(String alvo, List<String> nomes) {
+        List<Integer> iguais = new ArrayList<>(), parecidos = new ArrayList<>();
+        String a = limpar(alvo);
+        if (a.length() < 2) return iguais;
+        for (int i = 0; i < nomes.size(); i++) {
+            String n = limpar(nomes.get(i));
+            if (n.equals(a) || n.replace(" ", "").equals(a.replace(" ", ""))) iguais.add(i);
+            else if ((" " + n + " ").contains(" " + a + " ")) parecidos.add(i);
+        }
+        return iguais.isEmpty() ? parecidos : iguais;
     }
 
     /** Nome ou endereço vira https://... ; null se não souber. Só aceita sites da web. */

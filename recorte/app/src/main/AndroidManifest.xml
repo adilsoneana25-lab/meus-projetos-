@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <queries>
-        <package android:name="com.google.android.apps.docs" />
-        <package android:name="com.android.chrome" />
+        <!-- Enxerga os apps que têm ícone na tela inicial, para abrir pelo nome. Não é permissão. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
     <application
         android:allowBackup="false"

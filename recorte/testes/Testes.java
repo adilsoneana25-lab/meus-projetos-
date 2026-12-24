@@ -91,6 +91,23 @@ public class Testes {
         String[][] pedidos = {{"tiktok", "[0]"}, {"tik tok", "[0]"}, {"unifaticie", "[1]"}, {"ead unifaticie", "[1]"}, {"faculdade", "[1]"}, {"daxus", "[2]"}, {"daxos", "[2]"},
             {"claude", "[3]"}, {"claude duet", "[4]"}, {"face", "[5]"}, {"insta", "[6]"}, {"zap", "[7]"}, {"banco", "[]"}};
         for (String[] q : pedidos) igual(Comando.acharApp(q[0], meus), q[1]);
+        igual(Assistente.depoisDoNome("OK assistente"), "");
+        igual(Assistente.depoisDoNome("ok, assistente, abre a natura"), "abre a natura");
+        igual(Assistente.depoisDoNome("Okay assistente abre o waze"), "abre o waze");
+        igual(Assistente.depoisDoNome("eu tenho uma assistente social"), null);
+        igual(Assistente.depoisDoNome("ta bom ok assistente que horas são"), "que horas são");
+        for (String s : new String[]{"para", "Parar.", "pode parar", "chega"}) igual(Assistente.ehParar(s), true);
+        igual(Assistente.ehParar("para a natura"), false);
+        igual(Assistente.ehDesligar("desliga o assistente"), true);
+        igual(Assistente.ehLigar("liga o ok assistente"), true);
+        Calendar q = new GregorianCalendar(2026, 11, 24, 15, 5);
+        igual(Assistente.responder("que horas são?", q), "São 15 horas e 5 minutos.");
+        igual(Assistente.responder("que dia é hoje", q), "Hoje é quinta-feira, 24 de dezembro.");
+        igual(Assistente.responder("obrigado", q), "De nada!");
+        for (String s : new String[]{"abre a natura", "pesquisa que dia é o carnaval", "oi abre a apple", "pesquisa que horas são em Lisboa"}) igual(Assistente.responder(s, q), null);
+        igual(Assistente.responder("bom dia", q), "Boa tarde! O que você quer abrir?");
+        igual(Assistente.anunciar(Comando.ler("entra na natura e procura perfume e tira print")), "Entrando em natura e procurando perfume.");
+        igual(Assistente.anunciar(Lugar.ler("waze para casa")), "Abrindo o caminho para casa.");
         igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");

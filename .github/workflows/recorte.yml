@@ -32,7 +32,7 @@ jobs:
         with: { path: recorte/assinatura.keystore, key: chave-recorte-v1 }
       - name: Testar comandos e abas
         run: |
-          javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas,Lugar}.java testes/Testes.java
+          javac -d /tmp/t app/src/main/java/br/com/vertice/recorte/{Comando,Abas,Lugar,Assistente}.java testes/Testes.java
           java -cp /tmp/t br.com.vertice.recorte.Testes
       - run: gradle --no-daemon assembleRelease
       - run: cp app/build/outputs/apk/release/app-release.apk recorte.apk
@@ -40,7 +40,7 @@ jobs:
         run: |
           p=$($(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump permissions recorte.apk | grep uses-permission)
           echo "PERMISSOES $p"
-          [ "$p" = "uses-permission: name='android.permission.INTERNET'" ]
+          [ "$(echo "$p" | sed "s/.*name='//;s/'.*//" | sort | xargs)" = "android.permission.INTERNET android.permission.RECORD_AUDIO" ]
       - run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs recorte.apk | grep SHA-256
       - run: echo "APK $(sha256sum recorte.apk | cut -d' ' -f1) $(base64 -w0 recorte.apk)"
       - uses: actions/upload-artifact@v4
@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { parte: [1, 2, 3, 4] }
+      matrix: { parte: [1, 2, 3, 4, 5] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

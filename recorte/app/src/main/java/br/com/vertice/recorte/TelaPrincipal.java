@@ -21,7 +21,7 @@ import android.widget.*;
 import java.util.*;
 
 public class TelaPrincipal extends Activity {
-    private static final int VOZ = 1;
+    private static final int VOZ = 1, MICROFONE = 2;
     private enum Estado { CARREGANDO, PRONTA, FALHOU }
 
     private final Abas abas = new Abas();
@@ -39,6 +39,11 @@ public class TelaPrincipal extends Activity {
     private int imagensSalvas;
     private Button enviar;
     private Maos maos;
+    private Voz voz;
+    /** O último pedido veio falado, então a resposta também é falada. */
+    private boolean falado;
+    private ImageButton mic;
+    private Button ligarVoz;
     private Maos.Dedo dedo;
     private View trava;
     private String pedido;
@@ -110,17 +115,18 @@ public class TelaPrincipal extends Activity {
         LinearLayout moldura = new LinearLayout(this);
         moldura.setBackground(caixa(R.color.campo));
         moldura.addView(campo, new LinearLayout.LayoutParams(0, -1, 1));
-        ImageButton mic = new ImageButton(this);
+        mic = new ImageButton(this);
         mic.setImageResource(R.drawable.microfone);
         mic.setContentDescription("Falar o pedido");
         mic.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), null, caixa(R.color.campo)));
         mic.setOnClickListener(v -> ouvir());
+        mic.setOnLongClickListener(v -> { trocarAssistente(); return true; });
         moldura.addView(mic, new LinearLayout.LayoutParams(dp(52), -1));
         baixo.addView(moldura, new LinearLayout.LayoutParams(0, dp(52), 1));
         LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(-2, dp(52));
         le.setMarginStart(dp(8));
         enviar = botao("Enviar", true, () -> {
-            if (ocupado) espere(); else if (querPrint()) executar("print"); else enviar();
+            if (ocupado) espere(); else if (querPrint()) { falado = false; executar("print"); } else enviar();
         });
         enviar.setMinWidth(dp(92));
         baixo.addView(enviar, le);
@@ -140,6 +146,7 @@ public class TelaPrincipal extends Activity {
         setContentView(tudo);
         restaurar();
         desenhar();
+        prepararVoz();
     }
 
     private View telaVazia() {
@@ -158,6 +165,14 @@ public class TelaPrincipal extends Activity {
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             c.addView(b, l);
         }
+        TextView v = texto("Para chamar pela voz, com o Recorte aberto:", 16, R.color.apoio);
+        v.setPadding(0, dp(24), 0, 0);
+        c.addView(v);
+        ligarVoz = botao("", false, this::trocarAssistente);
+        ligarVoz.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lv = new LinearLayout.LayoutParams(-1, dp(52));
+        lv.topMargin = dp(8);
+        c.addView(ligarVoz, lv);
         ScrollView r = new ScrollView(this);
         r.addView(c);
         return r;
@@ -168,6 +183,7 @@ public class TelaPrincipal extends Activity {
     private void enviar() {
         String t = campo.getText().toString().trim();
         if (t.isEmpty()) return;
+        falado = false;
         campo.clearFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(campo.getWindowToken(), 0);
         executar(t);
@@ -182,6 +198,7 @@ public class TelaPrincipal extends Activity {
     /** Usa a tela de voz do próprio Android, então o Recorte não precisa da permissão de microfone. */
     private void ouvir() {
         if (ocupado) { espere(); return; }
+        if (voz.ligada()) { voz.atender(); return; }
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -197,17 +214,80 @@ public class TelaPrincipal extends Activity {
         if (falas == null || falas.isEmpty()) return;
         campo.setText(falas.get(0)); // fica no campo se der errado, para corrigir na mão
         Toast.makeText(this, "Ouvi: " + falas.get(0), Toast.LENGTH_SHORT).show();
+        falado = true;
         executar(falas.get(0));
     }
 
-    private void espere() { Toast.makeText(this, "Espere eu terminar o que estou fazendo.", Toast.LENGTH_SHORT).show(); }
+    // ---------- ok assistente ----------
+
+    private void prepararVoz() {
+        voz = new Voz(this, h, new Voz.Ouvinte() {
+            @Override public void chamou(String pedido) {
+                falado = true;
+                if (pedido.isEmpty()) { voz.atender(); voz.dizer("Pode falar."); } else pedidoFalado(pedido);
+            }
+            @Override public void pediu(String pedido) { falado = true; pedidoFalado(pedido); }
+            @Override public void ouvindo(boolean atendendo, String parcial) { campo.setHint(parcial != null ? parcial : atendendo ? "Escutando…" : "Diga: ok assistente"); }
+            @Override public void naoOuviu() { voz.dizer("Não ouvi nada. Me chame de novo."); }
+            @Override public void desligou(String motivo) { guardarVoz(false); avisar(motivo); }
+        });
+        boolean sim = getPreferences(MODE_PRIVATE).getBoolean("voz", false) && podeOuvir();
+        if (sim) voz.ligar();
+        rotuloVoz();
+    }
+    private boolean podeOuvir() { return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
+
+    private void pedidoFalado(String p) {
+        if (Assistente.ehParar(p)) { if (maos != null) pararMaos(); else voz.dizer("Certo."); return; }
+        if (!ocupado) campo.setText(p); // fica no campo se der errado, para corrigir na mão
+        executar(p);
+    }
+
+    private void trocarAssistente() {
+        if (voz.ligada()) { voz.desligar(); guardarVoz(false); falado = false; avisar("Assistente desligado. O microfone parou de escutar."); }
+        else if (podeOuvir()) ligarAssistente();
+        else requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MICROFONE);
+    }
+    private void ligarAssistente() {
+        voz.ligar();
+        if (!voz.ligada()) return;
+        guardarVoz(true);
+        falado = true;
+        avisar("Assistente ligado. Diga: ok assistente, abre a Natura.");
+    }
+    @Override public void onRequestPermissionsResult(int pedidoN, String[] p, int[] r) {
+        super.onRequestPermissionsResult(pedidoN, p, r);
+        if (pedidoN != MICROFONE) return;
+        if (podeOuvir()) ligarAssistente();
+        else avisar("Sem o microfone eu não escuto o “ok assistente”. Se mudar de ideia, libere em Ajustes, Apps, Recorte, Permissões.");
+    }
+    private void guardarVoz(boolean sim) { getPreferences(MODE_PRIVATE).edit().putBoolean("voz", sim).apply(); rotuloVoz(); }
+    private void rotuloVoz() {
+        boolean sim = voz.ligada();
+        ligarVoz.setText(sim ? "Desligar o “ok assistente”" : "Ligar o “ok assistente”");
+        campo.setHint(sim ? "Diga: ok assistente" : "Ex.: abre apple e natura");
+        mic.setImageTintList(ColorStateList.valueOf(getColor(sim ? R.color.ouvindo : R.color.texto)));
+        mic.setContentDescription(sim ? "Falar o pedido. Assistente ligado; segure para desligar" : "Falar o pedido. Segure para ligar o assistente");
+    }
+
+    private void espere() { if (falado) voz.dizer("Espere eu terminar."); Toast.makeText(this, "Espere eu terminar o que estou fazendo.", Toast.LENGTH_SHORT).show(); }
 
     private void executar(String texto) {
         if (ocupado) { espere(); return; }
         esconderAviso();
+        String semNome = Assistente.depoisDoNome(texto);
+        if (semNome != null && !semNome.isEmpty()) { campo.setText(semNome); executar(semNome); return; }
+        if (Assistente.ehDesligar(texto) || Assistente.ehLigar(texto)) {
+            campo.setText("");
+            if (Assistente.ehLigar(texto) != voz.ligada()) trocarAssistente();
+            return;
+        }
+        String resposta = Assistente.responder(texto, java.util.Calendar.getInstance());
+        if (resposta != null) { campo.setText(""); avisar(resposta); return; }
         Lugar lugar = Lugar.ler(texto);
-        if (lugar != null) { irAoLugar(lugar); return; }
+        if (lugar != null) { if (falado) voz.dizer(Assistente.anunciar(lugar)); irAoLugar(lugar); return; }
         List<Comando> lista = Comando.ler(texto);
+        if (falado) voz.dizer(Assistente.anunciar(lista));
         if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, entra, pesquisa, toca, rola, print ou fecha."); return; }
         rodar(new ArrayDeque<>(lista), texto, new ArrayList<>());
     }
@@ -253,6 +333,7 @@ public class TelaPrincipal extends Activity {
                 return;
             }
         }
+        if (falado && maos != null) voz.dizer("Pronto.");
         soltarMaos();
         if (campo.getText().toString().trim().equals(texto.trim())) campo.setText("");
         for (Intent i : fora) startActivity(i); // por último, porque sai do Recorte
@@ -706,6 +787,7 @@ public class TelaPrincipal extends Activity {
         avisoAcao.setOnClickListener(v -> r.run());
         h.removeCallbacks(someSozinho);
         aviso.setVisibility(View.VISIBLE);
+        if (falado && voz != null && !acao.equals("Parar")) voz.dizer(t);
     }
     private void esconderAviso() { h.removeCallbacks(someSozinho); aviso.setVisibility(View.GONE); }
 
@@ -785,14 +867,16 @@ public class TelaPrincipal extends Activity {
         WebView w = abas.atual == null ? null : paginas.get(abas.atual);
         if (w != null && w.canGoBack()) w.goBack(); else moveTaskToBack(true);
     }
-    @Override protected void onPause() { super.onPause(); aberto = false; pararMaos(); for (WebView w : paginas.values()) w.onPause(); }
+    @Override protected void onPause() { super.onPause(); aberto = false; voz.sumiu(); pararMaos(); for (WebView w : paginas.values()) w.onPause(); }
     @Override protected void onResume() {
         super.onResume();
         aberto = true;
+        voz.apareceu();
         WebView w = abas.atual == null ? null : paginas.get(abas.atual);
         if (w != null) w.onResume();
     }
     @Override protected void onDestroy() {
+        voz.acabar();
         h.removeCallbacksAndMessages(null);
         for (WebView w : paginas.values()) { palco.removeView(w); w.destroy(); }
         paginas.clear();

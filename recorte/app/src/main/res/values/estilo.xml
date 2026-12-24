@@ -4,6 +4,7 @@
     <color name="campo">#FFFFFF</color>
     <color name="texto">#23211D</color>
     <color name="apoio">#5E5A52</color>
+    <color name="ouvindo">#B4471F</color>
     <color name="botao">#23211D</color>
     <color name="botao_texto">#FFFFFF</color>
     <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">

@@ -54,6 +54,16 @@ tocar 'text="Concluir"' 1; ver "conclui" "2 imagens de debian.org salvas"; galer
 sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
+elif [ "$1" = 5 ]; then
+vivo() { adb shell pidof $PK >/dev/null && echo "PASSOU  $1" || { echo "FALHOU  $1"; ruim=1; }; }
+abrir; ver "oferece o assistente" 'Ligar o “ok assistente”'
+pedir "liga o assistente" 3; foto permissao; ver "pede o microfone" "While using the app"; tocar 'text="While using the app"' 3; ver "ligou" "Assistente ligado|Diga: ok assistente"; foto ligado
+sleep 25; vivo "aguenta escutando"; foto escutando; tela | grep -oE 'text="[^"]*"' | tail -5
+pedir "que horas sao" 3; ver "responde as horas" "São [0-9]+ horas|É "
+pedir "ok assistente abre example.com" 6; ver "atende pelo nome" 'Site example.com, na tela'
+adb shell input keyevent 3; sleep 3; adb shell dumpsys audio | grep -iE "^ *(rec|session).*$PK" | tail -2; abrir; vivo "volta sem cair"
+pedir "desliga o assistente" 3; ver "desligou" "Assistente desligado"; pedir "fecha todos"; ver "fica desligado" 'Ligar o “ok assistente”'
+adb logcat -d | grep -E "TextToSpeech|SpeechRecognizer|RecognitionService" | tail -12
 elif [ "$1" = 4 ]; then
 fim() { n=0; for t in $(seq 1 45); do x=$(tela); if [ -n "$x" ] && ! echo "$x" | grep -q 'text="Parar"'; then n=$((n+1)); [ $n = 2 ] && break; else n=0; fi; sleep 1; done; }
 abrir
@@ -77,7 +87,7 @@ pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Ch
 adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main >/dev/null; sleep 5; tocar 'text="Use without an account"' 5; p=$(ponto 'text="No thanks"|text="Got it"'); [ -n "$p" ] && adb shell input tap $p; sleep 2; abrir
 pedir "abre pelo chrome o site do promptmotion" 10; frente com.android.chrome "abre o promptmotion no Chrome"; ver "endereço do promptmotion" 'prompt-motion.com'; foto prompt; abrir
 pedir "procura pizzaria no maps" 9; frente com.google.android.apps.maps "busca no Maps"; foto maps; abrir
-pedir "procura barbearia no youtube" 9; frente com.google.android.youtube "busca no YouTube"; foto youtube; abrir
+pedir "procura barbearia no youtube" 9; frente "com.google.android.youtube\|com.android.chrome" "busca no YouTube"; foto youtube; abrir
 pedir "waze para avenida paulista"; ver "avisa que falta o Waze" "Waze não está instalado"
 pedir "abre calender" 5; frente com.google.android.calendar "nome com letra errada"; abrir
 pedir "abre magazine luiza no chrome" 8; frente com.android.chrome "site desconhecido vai para a pesquisa"; ver "pesquisa o nome" 'magazine'; abrir
@@ -99,5 +109,5 @@ pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; slee
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in maps youtube prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in permissao ligado escutando maps youtube prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

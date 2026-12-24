@@ -31,10 +31,19 @@ pedir "fecha todos"; ver "fecha todos" "Abra até 3 sites"
 pedir "abre example.com e debian.org"; adb shell am force-stop $PK; abrir; ver "lembra as abas" 'Site debian.org, na tela'
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; ver "gira a tela" 'Site debian.org, na tela'; adb shell settings put system user_rotation 0; sleep 3
 adb shell cmd uimode night yes; sleep 3; abrir; foto escuro; adb shell cmd uimode night no
+pedir "fecha todos"; pedir "print"; ver "print sem site" "Abra um site antes"
+pedir "abre example.com e tira print" 9; ver "abre e tira print" "Print de example.com salvo"; foto print
+adb shell input tap $(ponto 'text="Print"'); ver "botão Print" "Print de example.com salvo"
+pedir "abre naoexiste-recorte-teste.com.br e tira print" 9; ver "não fotografa página com erro" "Tentar de novo" "salvo"
+pedir "fecha naoexiste"
+q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c '^example.com_.*png'); [ "$q" = 2 ] && echo "PASSOU  dois prints na galeria" || { echo "FALHOU  prints na galeria: $q"; ruim=1; }
+adb pull /sdcard/Pictures/Referencias/$(adb shell ls /sdcard/Pictures/Referencias | tr -d '\r' | head -1) saida/arquivo.png >/dev/null
+adb shell input tap $(ponto 'content-desc="Falar o pedido"'); sleep 5; foto voz
+adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity'; adb shell input keyevent 4; sleep 2; abrir; ver "volta da voz" 'Site example.com, na tela'
 pedir "abre apple e o drive" 6
 if adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -qE 'com.google.android.apps.docs|gms'; then echo "PASSOU  abre o drive"; else echo "FALHOU  abre o drive"; adb shell pm list packages | grep apps.docs; adb shell dumpsys activity activities | grep -m2 -i resumed; ruim=1; fi
 foto drive; abrir; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in vazio dois limite erro escuro drive apple $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 300x -quality 45 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in vazio limite print arquivo voz escuro apple $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 300x -quality 45 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

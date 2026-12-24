@@ -42,12 +42,15 @@ final class Comando {
         return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).trim();
     }
 
+    /** Ditado: "loja ponto com ponto br" vira "loja.com.br". */
+    static String falado(String s) { return s.replaceAll("(?i)\\s+ponto\\s+", "."); }
+
     static List<Comando> ler(String texto) {
         List<Comando> saida = new ArrayList<>();
         Tipo tipo = null;
         boolean teveAlvo = false;
         StringBuilder nome = new StringBuilder();
-        String[] palavras = texto.replace(",", " , ").replace(";", " , ").trim().split("\\s+");
+        String[] palavras = falado(texto).replace(",", " , ").replace(";", " , ").trim().split("\\s+");
         for (int i = 0; i <= palavras.length; i++) {
             boolean fim = i == palavras.length;
             String crua = fim ? "" : palavras[i].replaceAll("[.!?:]+$", "");

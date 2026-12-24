@@ -9,18 +9,30 @@ import android.graphics.drawable.*;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.*;
+import android.provider.MediaStore;
+import android.speech.RecognizerIntent;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.*;
 import android.view.inputmethod.*;
 import android.webkit.*;
 import android.widget.*;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class TelaPrincipal extends Activity {
     private static final String DRIVE = "com.google.android.apps.docs";
+    private static final int VOZ = 1;
+    private enum Estado { CARREGANDO, PRONTA, FALHOU }
 
     private final Abas abas = new Abas();
     private final Map<Abas.Aba, WebView> paginas = new HashMap<>();
+    private final Map<WebView, Estado> estados = new HashMap<>();
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private boolean ocupado;
+    private Button enviar;
     private LinearLayout faixa;
     private FrameLayout palco;
     private View vazio;
@@ -74,17 +86,35 @@ public class TelaPrincipal extends Activity {
         campo.setTextSize(16);
         campo.setTextColor(getColor(R.color.texto));
         campo.setHintTextColor(getColor(R.color.apoio));
-        campo.setBackground(caixa(R.color.campo));
-        campo.setPadding(dp(16), 0, dp(16), 0);
+        campo.setBackground(null);
+        campo.setPadding(dp(16), 0, 0, 0);
+        campo.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
+            @Override public void afterTextChanged(Editable e) { rotuloEnviar(); }
+        });
         campo.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         campo.setOnEditorActionListener((v, acao, tecla) -> {
             if (tecla == null || tecla.getAction() == KeyEvent.ACTION_DOWN) enviar();
             return true;
         });
-        baixo.addView(campo, new LinearLayout.LayoutParams(0, dp(52), 1));
+        LinearLayout moldura = new LinearLayout(this);
+        moldura.setBackground(caixa(R.color.campo));
+        moldura.addView(campo, new LinearLayout.LayoutParams(0, -1, 1));
+        ImageButton mic = new ImageButton(this);
+        mic.setImageResource(R.drawable.microfone);
+        mic.setContentDescription("Falar o pedido");
+        mic.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), null, caixa(R.color.campo)));
+        mic.setOnClickListener(v -> ouvir());
+        moldura.addView(mic, new LinearLayout.LayoutParams(dp(52), -1));
+        baixo.addView(moldura, new LinearLayout.LayoutParams(0, dp(52), 1));
         LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(-2, dp(52));
         le.setMarginStart(dp(8));
-        baixo.addView(botao("Enviar", true, this::enviar), le);
+        enviar = botao("Enviar", true, () -> {
+            if (querPrint()) executar("print"); else enviar();
+        });
+        enviar.setMinWidth(dp(92));
+        baixo.addView(enviar, le);
         raiz.addView(baixo, new LinearLayout.LayoutParams(-1, -2));
 
         raiz.setOnApplyWindowInsetsListener((v, i) -> {
@@ -103,10 +133,10 @@ public class TelaPrincipal extends Activity {
         TextView t = texto("Abra até 3 sites de referência", 24, R.color.texto);
         t.setTypeface(null, Typeface.BOLD);
         c.addView(t);
-        TextView s = texto("Digite o pedido lá embaixo ou use o microfone do teclado. Toque num exemplo para testar:", 16, R.color.apoio);
+        TextView s = texto("Digite o pedido lá embaixo ou toque no microfone e fale. Para testar, toque num exemplo:", 16, R.color.apoio);
         s.setPadding(0, dp(8), 0, dp(12));
         c.addView(s);
-        for (String e : new String[]{"abre apple e natura", "abre awwwards", "abre o drive"}) {
+        for (String e : new String[]{"abre apple e natura", "abre awwwards e tira print", "abre o drive"}) {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(52));
             l.topMargin = dp(8);
             Button b = botao(e, false, () -> executar(e));
@@ -123,27 +153,144 @@ public class TelaPrincipal extends Activity {
     private void enviar() {
         String t = campo.getText().toString().trim();
         if (t.isEmpty()) return;
-        if (executar(t)) campo.setText("");
         campo.clearFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(campo.getWindowToken(), 0);
+        executar(t);
     }
 
-    /** Devolve false quando algo não deu certo, para a pessoa poder corrigir o texto. */
-    private boolean executar(String texto) {
+    /** Com o campo vazio e um site aberto, o botão da direita tira print. */
+    private boolean querPrint() { return campo.getText().toString().trim().isEmpty() && abas.atual != null; }
+    private void rotuloEnviar() { if (enviar != null) enviar.setText(querPrint() ? "Print" : "Enviar"); }
+
+    // ---------- voz ----------
+
+    /** Usa a tela de voz do próprio Android, então o Recorte não precisa da permissão de microfone. */
+    private void ouvir() {
+        if (ocupado) { avisar("Ainda estou tirando o print."); return; }
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Diga, por exemplo: abre Apple e Natura");
+        try { startActivityForResult(i, VOZ); }
+        catch (ActivityNotFoundException e) { avisar("Este celular não tem reconhecimento de voz ligado. Instale ou ative o app Google."); }
+    }
+
+    @Override protected void onActivityResult(int pedido, int resultado, Intent dados) {
+        super.onActivityResult(pedido, resultado, dados);
+        if (pedido != VOZ || resultado != RESULT_OK || dados == null) return;
+        List<String> falas = dados.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (falas == null || falas.isEmpty()) return;
+        campo.setText(falas.get(0)); // fica no campo se der errado, para corrigir na mão
+        Toast.makeText(this, "Ouvi: " + falas.get(0), Toast.LENGTH_SHORT).show();
+        executar(falas.get(0));
+    }
+
+    private void executar(String texto) {
+        if (ocupado) { avisar("Ainda estou tirando o print."); return; }
         esconderAviso();
         List<Comando> lista = Comando.ler(texto);
-        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, mostra ou fecha."); return false; }
-        boolean drive = false;
-        for (Comando c : lista) {
+        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, mostra, print ou fecha."); return; }
+        rodar(new ArrayDeque<>(lista), texto, false);
+    }
+
+    /** Um passo de cada vez, porque o print espera a página carregar. No erro, o texto fica no campo. */
+    private void rodar(Deque<Comando> fila, String texto, boolean drive) {
+        while (!fila.isEmpty()) {
+            Comando c = fila.poll();
             if (c.tipo == Comando.Tipo.ABRIR && Comando.ehDrive(c.alvo)) { drive = true; continue; }
             String erro = c.tipo == Comando.Tipo.ABRIR ? abrir(c.alvo)
-                    : c.tipo == Comando.Tipo.MOSTRAR ? mostrar(c.alvo)
                     : c.tipo == Comando.Tipo.FECHAR ? fechar(c.alvo)
-                    : "O print chega na próxima etapa do app.";
-            if (erro != null) { avisar(erro); return false; }
+                    : c.tipo == Comando.Tipo.PRINT && c.alvo == null ? (abas.atual == null ? "Abra um site antes de tirar print." : null)
+                    : mostrar(c.alvo);
+            if (erro != null) { avisar(erro); return; }
+            if (c.tipo == Comando.Tipo.PRINT) {
+                boolean d = drive;
+                print(() -> rodar(fila, texto, d));
+                return;
+            }
         }
-        return !drive || abrirDrive(); // por último, porque sai do Recorte
+        if (campo.getText().toString().trim().equals(texto.trim())) campo.setText("");
+        if (drive) abrirDrive(); // por último, porque sai do Recorte
     }
+
+    // ---------- print ----------
+
+    private void print(Runnable depois) {
+        ocupado = true;
+        Abas.Aba a = abas.atual;
+        esperarPagina(a, SystemClock.elapsedRealtime() + 15000, depois);
+    }
+
+    private void esperarPagina(Abas.Aba a, long limite, Runnable depois) {
+        WebView w = paginas.get(a);
+        Estado e = estados.get(w);
+        if (w == null || a != abas.atual) { semPrint("Não tirei o print, porque o site saiu da tela."); return; }
+        if (e == Estado.FALHOU) { ocupado = false; return; } // o aviso de "Tentar de novo" já está na tela
+        if (e != Estado.PRONTA && SystemClock.elapsedRealtime() < limite) {
+            h.postDelayed(() -> esperarPagina(a, limite, depois), 300);
+            return;
+        }
+        // Dá tempo de o teclado descer e das animações de entrada terminarem.
+        h.postDelayed(() -> {
+            if (paginas.get(a) != w || a != abas.atual) semPrint("Não tirei o print, porque o site saiu da tela.");
+            else if (!hasWindowFocus() || w.getWidth() == 0) semPrint("Não tirei o print, porque o Recorte não estava na frente.");
+            else fotografar(w, a.dominio(), depois);
+        }, 1500);
+    }
+
+    private void fotografar(WebView w, String dominio, Runnable depois) {
+        int[] xy = new int[2];
+        w.getLocationInWindow(xy);
+        Bitmap b = Bitmap.createBitmap(w.getWidth(), w.getHeight(), Bitmap.Config.ARGB_8888);
+        PixelCopy.request(getWindow(), new Rect(xy[0], xy[1], xy[0] + w.getWidth(), xy[1] + w.getHeight()), b, r -> {
+            if (r != PixelCopy.SUCCESS) { semPrint("O print não saiu. Tente de novo."); return; }
+            new Thread(() -> {
+                Uri u = salvar(b, dominio);
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if (u == null) { semPrint("Não consegui salvar o print. Veja se o celular tem espaço livre."); return; }
+                    ocupado = false;
+                    depois.run();
+                    if (aviso.getVisibility() == View.VISIBLE) return; // um erro depois do print importa mais
+                    avisar("Print de " + dominio + " salvo na galeria, em Referencias.", "Ver", () -> ver(u));
+                    h.postDelayed(someSozinho, 6000);
+                });
+            }).start();
+        }, h);
+    }
+    private final Runnable someSozinho = this::esconderAviso;
+    private void semPrint(String motivo) { ocupado = false; avisar(motivo); }
+
+    private Uri salvar(Bitmap b, String dominio) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, dominio + "_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(new Date()) + ".png");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Referencias");
+        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri u = null;
+        try {
+            u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return null;
+            boolean ok;
+            try (OutputStream o = getContentResolver().openOutputStream(u)) { ok = o != null && b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            if (!ok) throw new java.io.IOException("não gravou");
+            v.clear();
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(u, v, null, null);
+            return u;
+        } catch (Exception e) {
+            if (u != null) getContentResolver().delete(u, null, null);
+            return null;
+        }
+    }
+
+    private void ver(Uri u) {
+        esconderAviso();
+        try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "image/png").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
+        catch (ActivityNotFoundException e) { avisar("Não achei um app de galeria para abrir o print."); }
+    }
+
+    // ---------- sites ----------
 
     private String abrir(String alvo) {
         String url = Comando.endereco(alvo);
@@ -162,7 +309,7 @@ public class TelaPrincipal extends Activity {
     }
 
     private String mostrar(String alvo) {
-        if (alvo == null) return "Qual site eu mostro?";
+        if (alvo == null || alvo.equals(Comando.TODOS)) return "Faço um site por vez. Qual deles?";
         if (Comando.ehDrive(alvo)) return "Para isso, digite: abre o drive";
         List<Abas.Aba> l = abas.achar(alvo);
         if (l.size() != 1) return naoSei(alvo, l);
@@ -192,15 +339,14 @@ public class TelaPrincipal extends Activity {
     private void fecharAba(Abas.Aba a) {
         WebView w = paginas.remove(a);
         abas.fechar(a);
-        if (w != null) { palco.removeView(w); w.destroy(); }
+        if (w != null) { estados.remove(w); palco.removeView(w); w.destroy(); }
         desenhar();
     }
 
-    private boolean abrirDrive() {
+    private void abrirDrive() {
         Intent i = getPackageManager().getLaunchIntentForPackage(DRIVE);
-        if (i == null) { avisar("O app do Google Drive não está instalado."); return false; }
+        if (i == null) { avisar("O app do Google Drive não está instalado."); return; }
         startActivity(i);
-        return true;
     }
 
     // ---------- desenho ----------
@@ -257,6 +403,7 @@ public class TelaPrincipal extends Activity {
             w.onResume();
             progresso(w.getProgress());
         } else progresso(100);
+        rotuloEnviar();
         guardar();
     }
 
@@ -270,9 +417,10 @@ public class TelaPrincipal extends Activity {
         avisoTexto.setText(t);
         avisoAcao.setText(acao);
         avisoAcao.setOnClickListener(v -> r.run());
+        h.removeCallbacks(someSozinho);
         aviso.setVisibility(View.VISIBLE);
     }
-    private void esconderAviso() { aviso.setVisibility(View.GONE); }
+    private void esconderAviso() { h.removeCallbacks(someSozinho); aviso.setVisibility(View.GONE); }
 
     // ---------- páginas ----------
 
@@ -301,6 +449,12 @@ public class TelaPrincipal extends Activity {
                 if (r.hasGesture()) avisar("Esse botão abre outro app, então não funciona aqui.");
                 return true;
             }
+            @Override public void onPageStarted(WebView v, String url, Bitmap icone) {
+                if (!"about:blank".equals(url)) estados.put(v, Estado.CARREGANDO);
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (estados.get(v) == Estado.CARREGANDO) estados.put(v, Estado.PRONTA);
+            }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean recarregou) {
                 if (!url.startsWith("https://")) return;
                 boolean mudou = !a.dominio().equals(Comando.dominio(url));
@@ -318,17 +472,19 @@ public class TelaPrincipal extends Activity {
             }
         });
         paginas.put(a, w);
+        estados.put(w, Estado.CARREGANDO);
         palco.addView(w, new FrameLayout.LayoutParams(-1, -1));
         return w;
     }
 
     private void naoAbriu(WebView v, Abas.Aba a) {
+        estados.put(v, Estado.FALHOU);
         v.loadUrl("about:blank");
         if (!abas.lista.contains(a)) return;
         avisar("Não consegui abrir " + a.dominio() + ". Confira o endereço e a internet.", "Tentar de novo", () -> {
             esconderAviso();
             WebView w = paginas.get(a);
-            if (w != null) w.loadUrl(a.url);
+            if (w != null) { estados.put(w, Estado.CARREGANDO); w.loadUrl(a.url); }
         });
     }
 
@@ -345,6 +501,7 @@ public class TelaPrincipal extends Activity {
         if (w != null) w.onResume();
     }
     @Override protected void onDestroy() {
+        h.removeCallbacksAndMessages(null);
         for (WebView w : paginas.values()) { palco.removeView(w); w.destroy(); }
         paginas.clear();
         super.onDestroy();

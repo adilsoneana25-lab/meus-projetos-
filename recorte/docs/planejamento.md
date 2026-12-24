@@ -13,11 +13,12 @@
 - Android 11 ou mais novo (minSdk 30). Só endereços https.
 
 **Etapas (uma aprovação em cada)**
-1. Instalar, abrir, trocar e fechar sites; abrir o Drive.
-2. Print da parte visível, na galeria, pasta `Referencias`.
-3. Print da página inteira, em partes quando o site for muito animado.
-4. Tela Prints: por site, compartilhar (inclusive para o Drive) e apagar com confirmação.
-5. Visual final, ícone e nome.
+1. Instalar, abrir, trocar e fechar sites; abrir o Drive. Aprovada em 24/12/2026, instalou no celular dele.
+2. Print da parte visível, na galeria, pasta `Referencias`; microfone para falar o pedido (tela de voz do Android, sem permissão nova).
+3. Referências por segmento: salvar o site da tela num segmento e abrir com `abre referências de pizzaria`.
+4. Print da página inteira, em partes quando o site for muito animado.
+5. Tela Prints: por site, com anotação em cada um, compartilhar (inclusive para o Drive) e apagar com confirmação.
+6. Visual final, ícone e nome.
 
 **Etapa 1: peças**
 - `Comando.java`: texto para ações. Java puro, testado em `testes/Testes.java`.

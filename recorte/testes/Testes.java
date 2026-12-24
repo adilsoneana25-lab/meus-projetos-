@@ -17,6 +17,8 @@ public class Testes {
         igual(Comando.ler("fecha todos os sites"), "[FECHAR:*]");
         igual(Comando.ler("volta para a apple e fecha a natura"), "[MOSTRAR:apple, FECHAR:natura]");
         igual(Comando.ler("tira print da natura"), "[PRINT:natura]");
+        igual(Comando.ler("Abre loja ponto com ponto br e tira print"), "[ABRIR:loja.com.br, PRINT:null]");
+        igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");
         igual(Comando.ler("Abre o app Google Drive"), "[ABRIR:google drive]");

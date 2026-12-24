@@ -202,12 +202,14 @@ public class ServicoChrome extends AccessibilityService {
             performGlobalAction(GLOBAL_ACTION_BACK);
             throw new Falha("O menu de fechar aba não apareceu. Não fechei nada.");
         }
-        try { conferir(s); } catch (Falha f) { performGlobalAction(GLOBAL_ACTION_BACK); throw f; }
+        // Com o menu aberto o Chrome costuma esconder o endereço. Se ele aparecer, tem que ser o mesmo conferido acima.
+        if (dominioNaTela() != null) try { conferir(s); } catch (Falha f) { performGlobalAction(GLOBAL_ACTION_BACK); throw f; }
         if (!clicar(item)) {
             performGlobalAction(GLOBAL_ACTION_BACK);
             throw new Falha("O Chrome não aceitou o toque em fechar. Não fechei nada.");
         }
-        Boolean mudou = esperar(4000, () -> Comando.mesmoSite(dominioNaTela(), s.dominio) ? null : true);
+        dormir(400);
+        Boolean mudou = esperar(5000, () -> saiuDe(s) ? true : null);
         if (mudou == null) throw new Falha("Pedi para fechar " + s.dominio + ", mas não consegui confirmar.");
         registro.tirar(s.dominio);
         return "Fechei " + s.dominio;
@@ -223,6 +225,13 @@ public class ServicoChrome extends AccessibilityService {
         String d = dominioNaTela();
         if (!Comando.mesmoSite(d, s.dominio))
             throw new Falha("Não fechei: era para ser " + s.dominio + ", mas a tela mostra " + d + ".");
+    }
+
+    /** Só confirma com prova: outro endereço, a página inicial ou a lista de abas na tela. */
+    private boolean saiuDe(Registro.Site s) {
+        String d = dominioNaTela();
+        if (d != null) return !Comando.mesmoSite(d, s.dominio);
+        return itemFechar() == null && (porId("search_box_text") != null || porId("tab_title") != null || porId("new_tab_view") != null);
     }
 
     private AccessibilityNodeInfo itemFechar() {

@@ -16,7 +16,7 @@ pedir() { # texto, segundos, trecho esperado
   adb shell am start -n $PK/.TelaPrincipal >/dev/null; sleep 4
   adb shell input text "${1// /%s}"; sleep 1; adb shell input keyevent 66
   sleep $2; n=$((n+1)); adb exec-out screencap -p > saida/$n.png
-  if rel | tail -n 30 | grep -v 'Pedido:' | grep '  ' | tail -1 | grep -q "$3"; then echo "PASSOU  $1"; else echo "FALHOU  $1  (esperado: $3)"; ruim=1; fi
+  if rel | grep -E '^[0-9:]{8}  (OK|NÃO|ERRO)' | tail -1 | grep -q "$3"; then echo "PASSOU  $1"; else echo "FALHOU  $1  (esperado: $3)"; ruim=1; fi
 }
 n=0; ruim=0
 # aba da própria pessoa: o app nunca pode fechar

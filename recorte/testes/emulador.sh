@@ -42,8 +42,14 @@ adb shell input tap $(ponto 'content-desc="Falar o pedido"'); sleep 5; foto voz
 adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity'; adb shell input keyevent 4; sleep 2; abrir; ver "volta da voz" 'Site example.com, na tela'
 pedir "abre apple e o drive" 6
 if adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -qE 'com.google.android.apps.docs|gms'; then echo "PASSOU  abre o drive"; else echo "FALHOU  abre o drive"; adb shell pm list packages | grep apps.docs; adb shell dumpsys activity activities | grep -m2 -i resumed; ruim=1; fi
-foto drive; abrir; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
+foto drive; abrir; pedir "fecha todos"
+pedir "pesquisa confeitaria sao paulo" 10; ver "pesquisa assunto" 'text="confeitaria sao paulo"'; foto pesquisa
+pedir "pesquisa perfume" 8; ver "reaproveita a aba" 'text="perfume"' 'text="confeitaria sao paulo"'
+frente() { sleep 4; if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; then echo "PASSOU  $2"; else echo "FALHOU  $2"; ruim=1; fi; }
+pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
+pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
+pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in vazio limite print arquivo voz escuro apple $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 300x -quality 45 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in vazio limite print arquivo voz escuro pesquisa apple $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 300x -quality 45 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

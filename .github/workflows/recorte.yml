@@ -32,6 +32,7 @@ jobs:
           p=$($(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump permissions recorte.apk | grep uses-permission)
           echo "PERMISSOES $p"
           [ "$p" = "uses-permission: name='android.permission.INTERNET'" ]
+      - run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs recorte.apk | grep SHA-256
       - run: echo "APK $(sha256sum recorte.apk | cut -d' ' -f1) $(base64 -w0 recorte.apk)"
       - run: sudo chmod 666 /dev/kvm
       - name: Testar num celular virtual

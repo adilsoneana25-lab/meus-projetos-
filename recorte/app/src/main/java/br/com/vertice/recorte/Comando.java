@@ -1,21 +1,33 @@
 package br.com.vertice.recorte;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.regex.*;
 
 /** Entende o texto digitado. Java puro, sem Android, para poder ser testado sozinho. */
 final class Comando {
-    enum Tipo { ABRIR, MOSTRAR, FECHAR, PRINT }
+    enum Tipo { ABRIR, MOSTRAR, FECHAR, PRINT, PESQUISAR }
 
     static final String TODOS = "*";
 
     final Tipo tipo;
     /** Nome ou endereço; null = o site que está na tela; "*" = todos. */
     final String alvo;
+    /** Pediu "no chrome": abre no app do Chrome, não no Recorte. */
+    final boolean noChrome;
 
-    Comando(Tipo tipo, String alvo) { this.tipo = tipo; this.alvo = alvo; }
+    Comando(Tipo tipo, String alvo) { this(tipo, alvo, false); }
+    Comando(Tipo tipo, String alvo, boolean noChrome) { this.tipo = tipo; this.alvo = alvo; this.noChrome = noChrome; }
 
-    @Override public String toString() { return tipo + ":" + alvo; }
+    @Override public String toString() { return tipo + ":" + alvo + (noChrome ? "@chrome" : ""); }
+
+    /** Pesquisa vale no começo ou depois de "e"/vírgula; o resto da frase é o assunto, mesmo com "e" no meio. */
+    private static final Pattern PESQUISA = Pattern.compile(
+            "(?iu)(^|,\\s*|\\s+e\\s+)(?:pesquis[ae]r?|procur[ae]r?|busc[a]r?|busque)\\s+(.+)$");
+    private static final Pattern PRINT_NO_FIM = Pattern.compile("(?iu)(?:(?:\\s+e|,)\\s+(?:tir[ae]r?\\s+)?|\\s+tir[ae]r?\\s+)(?:um\\s+|o\\s+)?print\\s*$");
+    private static final Pattern CHROME_NO_FIM = Pattern.compile("(?iu)\\s+(?:no|pelo|dentro do)\\s+(?:google\\s+)?chrome\\s*$");
 
     private static final Map<String, Tipo> VERBOS = new HashMap<>();
     private static final Map<String, String> CONHECIDOS = new HashMap<>();
@@ -25,6 +37,7 @@ final class Comando {
         verbo(Tipo.FECHAR, "fecha feche fechar");
         verbo(Tipo.PRINT, "print prints printa printar printe captura capture capturar");
         CONHECIDOS.put("apple", "apple.com/br");
+        CONHECIDOS.put("google", "google.com");
         CONHECIDOS.put("natura", "natura.com.br");
         CONHECIDOS.put("awwwards", "awwwards.com");
         CONHECIDOS.put("behance", "behance.net");
@@ -46,9 +59,31 @@ final class Comando {
     static String falado(String s) { return s.replaceAll("(?i)\\s+ponto\\s+", "."); }
 
     static List<Comando> ler(String texto) {
+        String t = texto.trim().replaceAll("[.!?]+$", "");
+        Matcher m = PESQUISA.matcher(t);
+        if (!m.find()) return lerSites(t);
+        List<Comando> saida = lerSites(t.substring(0, m.start()));
+        String assunto = m.group(2);
+        boolean print = PRINT_NO_FIM.matcher(assunto).find();
+        assunto = PRINT_NO_FIM.matcher(assunto).replaceFirst("");
+        boolean chrome = CHROME_NO_FIM.matcher(assunto).find();
+        assunto = CHROME_NO_FIM.matcher(assunto).replaceFirst("")
+                .replaceFirst("(?iu)^(?:no google\\s+)?(?:por|sobre)\\s+|^no google\\s+", "").trim();
+        saida.add(new Comando(Tipo.PESQUISAR, assunto.isEmpty() ? null : assunto, chrome));
+        if (print) saida.add(new Comando(Tipo.PRINT, null));
+        return saida;
+    }
+
+    static String pesquisa(String assunto) {
+        return "https://www.google.com/search?hl=pt-BR&q=" + URLEncoder.encode(assunto, StandardCharsets.UTF_8);
+    }
+    static boolean ehPesquisa(String url) { return url.matches("https://(www\\.)?google\\.com(\\.br)?/search\\?.*"); }
+
+    private static List<Comando> lerSites(String texto) {
         List<Comando> saida = new ArrayList<>();
         Tipo tipo = null;
         boolean teveAlvo = false;
+        int inicio = 0;
         StringBuilder nome = new StringBuilder();
         String[] palavras = falado(texto).replace(",", " , ").replace(";", " , ").trim().split("\\s+");
         for (int i = 0; i <= palavras.length; i++) {
@@ -58,12 +93,18 @@ final class Comando {
             Tipo novo = VERBOS.get(p);
             if (fim || novo != null || p.equals("e") || p.equals(",")) {
                 if (tipo != null && nome.length() > 0) {
-                    saida.add(new Comando(tipo, nome.toString()));
+                    String n = nome.toString();
+                    boolean chrome = tipo == Tipo.ABRIR && n.endsWith(" chrome") && !ehChrome(n);
+                    if (chrome) { // "abre apple e natura no chrome": vale para os dois
+                        n = n.substring(0, n.length() - 7);
+                        for (int k = saida.size() - 1; k >= inicio; k--) saida.set(k, new Comando(tipo, saida.get(k).alvo, true));
+                    }
+                    saida.add(new Comando(tipo, n, chrome));
                     teveAlvo = true;
                 }
                 nome.setLength(0);
                 if ((fim || novo != null) && tipo != null && !teveAlvo) saida.add(new Comando(tipo, null));
-                if (novo != null) { tipo = novo; teveAlvo = false; }
+                if (novo != null) { tipo = novo; teveAlvo = false; inicio = saida.size(); }
             } else if (tipo != null && p.matches("tudo|todos|todas")) {
                 nome.setLength(0);
                 nome.append(TODOS);
@@ -74,6 +115,8 @@ final class Comando {
         }
         return saida;
     }
+
+    static boolean ehChrome(String alvo) { return alvo != null && limpar(alvo).matches("(google )?chrome"); }
 
     static boolean ehDrive(String alvo) {
         return alvo != null && limpar(alvo).matches("(google )?drive|(https://)?drive\\.google\\.com/?");

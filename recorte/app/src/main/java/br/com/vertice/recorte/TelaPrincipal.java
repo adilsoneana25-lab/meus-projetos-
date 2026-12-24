@@ -24,6 +24,7 @@ import java.util.*;
 
 public class TelaPrincipal extends Activity {
     private static final String DRIVE = "com.google.android.apps.docs";
+    private static final String CHROME = "com.android.chrome";
     private static final int VOZ = 1;
     private enum Estado { CARREGANDO, PRONTA, FALHOU }
 
@@ -136,7 +137,7 @@ public class TelaPrincipal extends Activity {
         TextView s = texto("Digite o pedido lá embaixo ou toque no microfone e fale. Para testar, toque num exemplo:", 16, R.color.apoio);
         s.setPadding(0, dp(8), 0, dp(12));
         c.addView(s);
-        for (String e : new String[]{"abre apple e natura", "abre awwwards e tira print", "abre o drive"}) {
+        for (String e : new String[]{"abre apple e natura", "pesquisa sites de confeitaria", "abre awwwards e tira print", "abre o drive"}) {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(52));
             l.topMargin = dp(8);
             Button b = botao(e, false, () -> executar(e));
@@ -189,28 +190,68 @@ public class TelaPrincipal extends Activity {
         if (ocupado) { avisar("Ainda estou tirando o print."); return; }
         esconderAviso();
         List<Comando> lista = Comando.ler(texto);
-        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, mostra, print ou fecha."); return; }
-        rodar(new ArrayDeque<>(lista), texto, false);
+        if (lista.isEmpty()) { avisar("Não entendi. Comece com abre, pesquisa, mostra, print ou fecha."); return; }
+        rodar(new ArrayDeque<>(lista), texto, new ArrayList<>());
     }
 
     /** Um passo de cada vez, porque o print espera a página carregar. No erro, o texto fica no campo. */
-    private void rodar(Deque<Comando> fila, String texto, boolean drive) {
+    private void rodar(Deque<Comando> fila, String texto, List<Intent> fora) {
         while (!fila.isEmpty()) {
             Comando c = fila.poll();
-            if (c.tipo == Comando.Tipo.ABRIR && Comando.ehDrive(c.alvo)) { drive = true; continue; }
-            String erro = c.tipo == Comando.Tipo.ABRIR ? abrir(c.alvo)
+            if (c.noChrome || c.tipo == Comando.Tipo.ABRIR && (Comando.ehDrive(c.alvo) || Comando.ehChrome(c.alvo))) {
+                String erro = outroApp(c, fora);
+                if (erro != null) { avisar(erro); return; }
+                continue;
+            }
+            String erro = c.tipo == Comando.Tipo.PESQUISAR ? pesquisar(c.alvo)
+                    : c.tipo == Comando.Tipo.ABRIR ? abrir(c.alvo)
                     : c.tipo == Comando.Tipo.FECHAR ? fechar(c.alvo)
                     : c.tipo == Comando.Tipo.PRINT && c.alvo == null ? (abas.atual == null ? "Abra um site antes de tirar print." : null)
                     : mostrar(c.alvo);
             if (erro != null) { avisar(erro); return; }
             if (c.tipo == Comando.Tipo.PRINT) {
-                boolean d = drive;
-                print(() -> rodar(fila, texto, d));
+                print(() -> rodar(fila, texto, fora));
                 return;
             }
         }
         if (campo.getText().toString().trim().equals(texto.trim())) campo.setText("");
-        if (drive) abrirDrive(); // por último, porque sai do Recorte
+        for (Intent i : fora) startActivity(i); // por último, porque sai do Recorte
+    }
+
+    /** Prepara a abertura do Drive ou do Chrome. Devolve o erro, se houver. */
+    private String outroApp(Comando c, List<Intent> fora) {
+        boolean drive = !c.noChrome && Comando.ehDrive(c.alvo);
+        Intent i = getPackageManager().getLaunchIntentForPackage(drive ? DRIVE : CHROME);
+        if (i == null) return drive ? "O app do Google Drive não está instalado." : "O Chrome não está instalado ou está desativado.";
+        if (c.noChrome) {
+            String url = c.tipo == Comando.Tipo.PESQUISAR ? Comando.pesquisa(c.alvo) : Comando.endereco(c.alvo);
+            if (url == null) return semEndereco(c.alvo);
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(CHROME).putExtra("create_new_tab", true);
+        }
+        fora.add(i);
+        return null;
+    }
+
+    private static String semEndereco(String alvo) {
+        return "Não sei o endereço de “" + alvo + "”. Digite completo, como loja.com.br, ou peça: pesquisa " + alvo;
+    }
+
+    /** Reaproveita a aba da pesquisa anterior, para não gastar as 3. */
+    private String pesquisar(String assunto) {
+        if (assunto == null) return "O que eu pesquiso?";
+        String url = Comando.pesquisa(assunto);
+        for (Abas.Aba a : abas.lista) if (Comando.ehPesquisa(a.url)) {
+            abas.atual = a;
+            a.url = url;
+            WebView w = paginas.get(a);
+            if (w != null) { estados.put(w, Estado.CARREGANDO); w.loadUrl(url); }
+            desenhar();
+            return null;
+        }
+        if (abas.cheia()) return "Já tem 3 sites abertos. Feche um antes de pesquisar.";
+        abas.abrir(new Abas.Aba(url));
+        desenhar();
+        return null;
     }
 
     // ---------- print ----------
@@ -295,7 +336,7 @@ public class TelaPrincipal extends Activity {
     private String abrir(String alvo) {
         String url = Comando.endereco(alvo);
         if (url == null) return alvo == null ? "Qual site eu abro?"
-                : "Não sei o endereço de “" + alvo + "”. Digite completo, como loja.com.br";
+                : semEndereco(alvo);
         List<Abas.Aba> ja = abas.achar(alvo);
         if (ja.size() == 1 && Comando.dominio(url).equals(ja.get(0).pedido)) {
             abas.atual = ja.get(0);
@@ -310,7 +351,7 @@ public class TelaPrincipal extends Activity {
 
     private String mostrar(String alvo) {
         if (alvo == null || alvo.equals(Comando.TODOS)) return "Faço um site por vez. Qual deles?";
-        if (Comando.ehDrive(alvo)) return "Para isso, digite: abre o drive";
+        if (Comando.ehDrive(alvo) || Comando.ehChrome(alvo)) return "Para isso, digite: abre o " + alvo;
         List<Abas.Aba> l = abas.achar(alvo);
         if (l.size() != 1) return naoSei(alvo, l);
         abas.atual = l.get(0);
@@ -320,7 +361,7 @@ public class TelaPrincipal extends Activity {
 
     private String fechar(String alvo) {
         if (abas.lista.isEmpty()) return "Não tem nenhum site aberto.";
-        if (Comando.ehDrive(alvo)) return "O Drive é outro app. Feche por ele.";
+        if (Comando.ehDrive(alvo) || Comando.ehChrome(alvo)) return "Esse é outro app. Feche por ele.";
         if (alvo == null) fecharAba(abas.atual);
         else if (alvo.equals(Comando.TODOS)) for (Abas.Aba a : new ArrayList<>(abas.lista)) fecharAba(a);
         else {
@@ -341,12 +382,6 @@ public class TelaPrincipal extends Activity {
         abas.fechar(a);
         if (w != null) { estados.remove(w); palco.removeView(w); w.destroy(); }
         desenhar();
-    }
-
-    private void abrirDrive() {
-        Intent i = getPackageManager().getLaunchIntentForPackage(DRIVE);
-        if (i == null) { avisar("O app do Google Drive não está instalado."); return; }
-        startActivity(i);
     }
 
     // ---------- desenho ----------

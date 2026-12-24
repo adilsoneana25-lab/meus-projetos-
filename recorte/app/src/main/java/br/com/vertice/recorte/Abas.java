@@ -14,6 +14,11 @@ final class Abas {
         String dominio() { String d = Comando.dominio(url); return d == null ? pedido : d; }
         /** Nome curto para a aba: loja.natura.com.br -> natura. */
         String nome() {
+            if (Comando.ehPesquisa(url)) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&]q=([^&#]+)").matcher(url);
+                if (m.find()) try { return java.net.URLDecoder.decode(m.group(1), java.nio.charset.StandardCharsets.UTF_8); }
+                catch (IllegalArgumentException e) { return "google"; }
+            }
             String[] p = dominio().split("\\.");
             int fim = p.length - 1;
             if (fim > 1 && p[fim].length() == 2 && p[fim - 1].matches("com|net|org|gov|edu|co|art|ind")) fim--;
@@ -33,7 +38,8 @@ final class Abas {
         List<Aba> bate = new ArrayList<>();
         for (Aba a : lista) {
             boolean sim = d != null ? mesmoSite(a.dominio(), d) || mesmoSite(a.pedido, d)
-                    : a.dominio().replace("-", "").contains(nome) || a.pedido.replace("-", "").contains(nome);
+                    : a.dominio().replace("-", "").contains(nome) || a.pedido.replace("-", "").contains(nome)
+                    || Comando.limpar(a.nome()).replace(" ", "").contains(nome);
             if (sim) bate.add(a);
         }
         return bate;

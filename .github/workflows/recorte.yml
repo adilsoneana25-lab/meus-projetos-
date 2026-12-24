@@ -48,7 +48,10 @@ jobs:
   teste:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { parte: [1, 2] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -61,6 +64,7 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_6
+          ram-size: 4096M
           disable-animations: false
           working-directory: recorte
-          script: bash testes/emulador.sh
+          script: bash testes/emulador.sh ${{ matrix.parte }}

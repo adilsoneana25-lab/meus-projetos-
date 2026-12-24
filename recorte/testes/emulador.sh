@@ -17,6 +17,12 @@ pedir() {
   adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 6); do adb shell input keyevent 67 67 67 67 67 67 67 67 67 67; done
   for p in $1; do adb shell input text "$p%s"; sleep 0.5; done; adb shell input keyevent 66; sleep ${2:-7}
 }
+tocar() { adb shell input tap $(ponto "$1"); sleep ${2:-2}; }
+galeria() { q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c "$1"); [ "$q" -ge "$2" ] && echo "PASSOU  na galeria: $1" || { echo "FALHOU  na galeria: $1 ($q)"; ruim=1; }; }
+puxar() { adb pull "/sdcard/Pictures/Referencias/$(adb shell ls -t /sdcard/Pictures/Referencias | tr -d '\r' | grep "$1" | head -1)" saida/$2 >/dev/null; }
+frente() { sleep 4; if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; then echo "PASSOU  $2"; else echo "FALHOU  $2"; ruim=1; fi; }
+memoria() { echo "MEMORIA $1 $(adb shell dumpsys meminfo $PK | grep -m1 "TOTAL PSS" | awk '{print int($3/1024)}') MB"; }
+if [ "$1" != 2 ]; then
 abrir; ver "tela vazia" "Abra até 3 sites"; foto vazio
 pedir "abre example.com e debian.org"; ver "abre dois" 'Site debian.org, na tela'; ver "guarda o primeiro" 'content-desc="Site example.com"'; foto dois
 pedir "mostra example"; ver "troca por nome" 'Site example.com, na tela'
@@ -33,9 +39,6 @@ pedir "abre example.com e debian.org"; adb shell am force-stop $PK; abrir; ver "
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; ver "gira a tela" 'Site debian.org, na tela'; adb shell settings put system user_rotation 0; sleep 3
 adb shell cmd uimode night yes; sleep 3; abrir; foto escuro; adb shell cmd uimode night no
 pedir "fecha todos"; pedir "print"; ver "print sem site" "Abra um site antes"
-tocar() { adb shell input tap $(ponto "$1"); sleep ${2:-2}; }
-galeria() { q=$(adb shell ls /sdcard/Pictures/Referencias | grep -c "$1"); [ "$q" -ge "$2" ] && echo "PASSOU  na galeria: $1" || { echo "FALHOU  na galeria: $1 ($q)"; ruim=1; }; }
-puxar() { adb pull "/sdcard/Pictures/Referencias/$(adb shell ls -t /sdcard/Pictures/Referencias | tr -d '\r' | grep "$1" | head -1)" saida/$2 >/dev/null; }
 pedir "abre example.com e tira print da tela" 2; ver "print da tela" "Print de example.com salvo"; galeria "example.com_tela" 1
 pedir "fecha"; pedir "abre naoexiste-recorte-teste.com.br e tira print da pagina" 9; ver "não fotografa página com erro" "Tentar de novo" "salv"; pedir "fecha"
 pedir "abre debian.org" 9; tocar 'text="Print"' 1; ver "vai direto para a imagem" 'text="Página inteira"'; foto pergunta
@@ -51,6 +54,13 @@ tocar 'text="Concluir"' 1; ver "conclui" "2 imagens de debian.org salvas"; galer
 sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text="Print"' "Toque na imagem"
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
+else
+abrir; pedir "abre apple" 9; memoria antes
+for v in 1 2 3; do
+  pedir "print da pagina inteira" 3; for t in $(seq 1 60); do tela | grep -qE "Página inteira de|Salvei só" && break; sleep 1; done; echo "TEMPO apple $t"; [ $t -lt 60 ] && echo "PASSOU  página inteira da Apple $v" || { echo "FALHOU  página inteira da Apple $v"; ruim=1; }; memoria "depois $v"; foto applefim; galeria "apple.com_pagina" 1; puxar apple.com_pagina.*_1 applepag.png
+  sleep 4
+done
+pedir "fecha"; pedir "abre example.com" 6
 adb shell input tap $(ponto 'content-desc="Falar o pedido"'); sleep 5; foto voz
 adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity'; adb shell input keyevent 4; sleep 2; abrir; ver "volta da voz" 'Site example.com, na tela'
 pedir "abre apple e o drive" 6
@@ -58,11 +68,10 @@ if adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResu
 foto drive; abrir; pedir "fecha todos"
 pedir "pesquisa confeitaria sao paulo" 10; ver "pesquisa assunto" 'text="confeitaria sao paulo"'; foto pesquisa
 pedir "pesquisa perfume" 8; ver "reaproveita a aba" 'text="perfume"' 'text="confeitaria sao paulo"'
-frente() { sleep 4; if adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -q "$1"; then echo "PASSOU  $2"; else echo "FALHOU  $2"; ruim=1; fi; }
 pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
 pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
 pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; sleep 6; foto apple
-pedir "print da pagina inteira" 3; for t in $(seq 1 60); do tela | grep -qE "Página inteira de|Salvei só" && break; sleep 1; done; echo "TEMPO apple $t"; foto applefim; galeria "apple.com_pagina" 1; puxar apple.com_pagina.*_1 applepag.png
+fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
 for f in pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -2); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done

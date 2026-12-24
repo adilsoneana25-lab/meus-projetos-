@@ -188,14 +188,8 @@ public class ServicoChrome extends AccessibilityService {
 
     private String fechar(String alvo) throws Falha {
         trazerChrome();
-        Registro.Site s;
-        if (alvo != null) { s = achar(alvo); irPara(s); }
-        else {
-            String d = dominioNaTela();
-            s = null;
-            for (Registro.Site x : registro.sites()) if (Comando.mesmoSite(x.dominio, d)) s = x;
-            if (s == null) throw new Falha("Não fechei: o site da tela (" + d + ") não foi aberto por mim.");
-        }
+        final Registro.Site s = alvo != null ? achar(alvo) : daTela();
+        if (alvo != null) irPara(s);
         conferir(s);
         AccessibilityNodeInfo botao = porId("tab_switcher_button");
         if (botao == null || !botao.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
@@ -217,6 +211,12 @@ public class ServicoChrome extends AccessibilityService {
         if (mudou == null) throw new Falha("Pedi para fechar " + s.dominio + ", mas não consegui confirmar.");
         registro.tirar(s.dominio);
         return "Fechei " + s.dominio;
+    }
+
+    private Registro.Site daTela() throws Falha {
+        String d = dominioNaTela();
+        for (Registro.Site x : registro.sites()) if (Comando.mesmoSite(x.dominio, d)) return x;
+        throw new Falha("Não fechei: o site da tela (" + d + ") não foi aberto por mim.");
     }
 
     private void conferir(Registro.Site s) throws Falha {

@@ -11,7 +11,7 @@ defaults:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,3 +31,23 @@ jobs:
         with:
           name: teste-assistente-chrome
           path: teste-assistente-chrome/teste-assistente-chrome.apk
+      - name: Liberar aceleração do celular virtual
+        run: sudo chmod 666 /dev/kvm
+      - name: Testar num celular virtual com Chrome
+        id: emulador
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          working-directory: teste-assistente-chrome
+          script: bash testes/emulador.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saida-do-teste
+          path: teste-assistente-chrome/saida
+          if-no-files-found: ignore

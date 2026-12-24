@@ -18,7 +18,7 @@ final class PainelFlutuante {
     PainelFlutuante(ServicoChrome s) { this.s = s; wm = s.getSystemService(WindowManager.class); }
 
     void mostrar(boolean sim) { h.post(() -> { if (visivel != sim) { visivel = sim; aberto = false; desenhar(); } }); }
-    void trabalhando(boolean sim) { h.post(() -> { trabalhando = sim; visivel = true; aberto = false; desenhar(); }); }
+    void trabalhando(boolean sim) { h.post(() -> { if (sim) tirarRecado(); trabalhando = sim; visivel = true; aberto = false; desenhar(); }); }
     void esconderParaFoto(boolean sim) { h.post(() -> { if (atual != null) atual.setVisibility(sim ? View.INVISIBLE : View.VISIBLE); }); }
 
     void avisar(String t) {

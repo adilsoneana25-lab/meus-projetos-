@@ -74,6 +74,7 @@ pedir "abre o app calendar" 5; frente com.google.android.calendar "abre app pelo
 pedir "abre photos" 5; frente com.google.android.apps.photos "abre app sem dizer app"; abrir
 pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
 pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
+adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main >/dev/null; sleep 5; tocar 'text="Use without an account"' 5; p=$(ponto 'text="No thanks"|text="Got it"'); [ -n "$p" ] && adb shell input tap $p; sleep 2; abrir
 pedir "abre pelo chrome o site do promptmotion" 10; frente com.android.chrome "abre o promptmotion no Chrome"; ver "endereço do promptmotion" 'prompt-motion.com'; foto prompt; abrir
 pedir "abre magazine luiza no chrome" 8; frente com.android.chrome "site desconhecido vai para a pesquisa"; ver "pesquisa o nome" 'magazine'; abrir
 else

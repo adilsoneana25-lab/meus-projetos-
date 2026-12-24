@@ -60,6 +60,15 @@ public class Testes {
         igual(Comando.ler("volta"), "[VOLTAR:null]");
         igual(Comando.ler("volta a página"), "[VOLTAR:null]");
         igual(Comando.ler("volta pra natura"), "[MOSTRAR:natura]");
+        for (String s : new String[]{"promptmotion", "Prompt Motion", "prompt-motion", "prompt-motion.com"}) igual(Comando.endereco(s), "https://prompt-motion.com");
+        igual(Comando.ler("abre o site do promptmotion no chrome"), "[ABRIR:promptmotion@chrome]");
+        igual(Comando.ler("abre o prompt motion pelo Chrome"), "[ABRIR:prompt motion@chrome]");
+        igual(Comando.ler("abrir pelo chrome o site do promptmotion"), "[ABRIR:promptmotion@chrome]");
+        igual(Comando.ler("abre no chrome a natura e a apple"), "[ABRIR:natura@chrome, ABRIR:apple@chrome]");
+        igual(Comando.ler("abre o chrome e entra no promptmotion"), "[ABRIR:promptmotion@chrome]");
+        igual(Comando.ler("abre o chrome no site do promptmotion"), "[ABRIR:promptmotion@chrome]");
+        igual(Comando.ler("abre o chrome e o waze"), "[ABRIR:chrome, ABRIR:waze]");
+        igual(Comando.ler("abre no chrome a natura e fecha apple"), "[ABRIR:natura@chrome, FECHAR:apple]");
         igual(Comando.ler("tira um print"), "[PRINT:null]");
         igual(Comando.ler("abre grão café"), "[ABRIR:grao cafe]");
         igual(Comando.ler("bom dia"), "[]");

@@ -74,6 +74,8 @@ pedir "abre o app calendar" 5; frente com.google.android.calendar "abre app pelo
 pedir "abre photos" 5; frente com.google.android.apps.photos "abre app sem dizer app"; abrir
 pedir "abre o chrome" 3; frente com.android.chrome "abre o Chrome"; abrir
 pedir "abre example.com no chrome" 3; frente com.android.chrome "abre site no Chrome"; abrir
+pedir "abre pelo chrome o site do promptmotion" 10; frente com.android.chrome "abre o promptmotion no Chrome"; ver "endereço do promptmotion" 'prompt-motion.com'; foto prompt; abrir
+pedir "abre magazine luiza no chrome" 8; frente com.android.chrome "site desconhecido vai para a pesquisa"; ver "pesquisa o nome" 'magazine'; abrir
 else
 abrir; pedir "abre apple" 9; memoria antes
 for v in 1 2 3; do
@@ -92,5 +94,5 @@ pedir "abre apple"; ver "apple aberta ao voltar" 'Site apple.com, na tela'; slee
 fi
 adb logcat -d | grep -A20 'FATAL EXCEPTION' | grep -A20 "$PK" | head -40
 sudo apt-get install -y imagemagick >/dev/null 2>&1
-for f in dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
+for f in prompt dedo1 dedo2 dedo3 dedo4 wiki voltou natura appleb tocou faltaapp vazio pergunta fotografando pagina.jpg marcada continua imagem applefim applepag $(cd saida; ls falha* 2>/dev/null | sed 's/.png//' | head -4); do [ -f saida/$f.png ] && convert saida/$f.png -resize 260x -crop 260x2200+0+0 +repage -quality 40 saida/$f.jpg && echo "IMG $f.jpg $(base64 -w0 saida/$f.jpg)"; done
 exit $ruim

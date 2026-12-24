@@ -263,7 +263,8 @@ public class TelaPrincipal extends Activity {
         if (c.noChrome) {
             if (getPackageManager().getLaunchIntentForPackage(Comando.CHROME) == null) return "O Chrome não está instalado ou está desativado.";
             String url = c.tipo == Comando.Tipo.PESQUISAR ? Comando.pesquisa(c.alvo) : Comando.endereco(c.alvo);
-            if (url == null) return semEndereco(c.alvo);
+            if (url == null && c.alvo == null) return "Qual site eu abro no Chrome?";
+            if (url == null) url = Comando.pesquisa(c.alvo); // não sabe o endereço: mostra as opções para a pessoa escolher
             fora.add(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(Comando.CHROME).putExtra("create_new_tab", true));
             return null;
         }

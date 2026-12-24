@@ -52,8 +52,9 @@ final class Comando {
         CONHECIDOS.put("dribbble", "dribbble.com");
         CONHECIDOS.put("pinterest", "br.pinterest.com");
         CONHECIDOS.put("mobbin", "mobbin.com");
+        for (String s : new String[]{"promptmotion", "prompt motion", "prompt-motion"}) CONHECIDOS.put(s, "prompt-motion.com");
     }
-    private static final Set<String> IGNORAR = new HashSet<>(Arrays.asList(("o a os as do da dos das de no na em um uma uns umas "
+    private static final Set<String> IGNORAR = new HashSet<>(Arrays.asList(("o a os as do da dos das de no na em pelo pela um uma uns umas "
             + "site sites pagina aba abas guia guias tela app aplicativo tira tire tirar pra para mim por favor esse essa este esta desse dessa "
             + "deste desta nesse nessa mesmo mesma atual ele ela dele dela depois agora pode me").split(" ")));
 
@@ -70,8 +71,11 @@ final class Comando {
             + "pesquis[ae]r?|procur[ae]r?|busc[a]r?|busque|abr[aei]r?|fech[ae]r?|mostr[ae]r?|tir[ae]r?|print)\\s|(?:print|volta|volte|rola|role|desce|sobe)$)");
     private static final Pattern NO_SITE = Pattern.compile("(?iu)\\s+(?:(?:dentro\\s+)?(?:n[oa]|do|da|nesse|neste|nessa|nesta)\\s+(?:mesm[oa]\\s+)?(?:site|p[áa]gina)|aqui)$");
 
+    /** "abre pelo chrome o site X" e "abre o chrome e entra em X" valem como "abre X no chrome". */
+    private static final Pattern CHROME_ANTES = Pattern.compile("(?iu)^(abr[aei]r?|entr[ae]r?|acess[ae]r?)\\s+(?:n?o|pelo)\\s+(?:google\\s+)?chrome\\s+(?:e\\s+(?:entr[ae]r?|acess[ae]r?|v[aá]i?)\\s+)?(?!e\\s|,)(.+?)(?=$|(?:\\s+e|,)\\s+(?:tir|print|fech|abr|pesquis|procur|mostr))");
+
     static List<Comando> ler(String texto) {
-        String t = texto.trim().replaceAll("[.!?]+$", "");
+        String t = CHROME_ANTES.matcher(texto.trim().replaceAll("[.!?]+$", "")).replaceFirst("abre $2 no chrome");
         List<Comando> maos = lerMaos(t);
         return maos != null ? maos : lerSimples(t);
     }

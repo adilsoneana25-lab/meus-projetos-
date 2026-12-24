@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundo">#F4F1EA</color>
+    <color name="campo">#FFFFFF</color>
+    <color name="texto">#23211D</color>
+    <color name="apoio">#5E5A52</color>
+    <color name="botao">#23211D</color>
+    <color name="botao_texto">#FFFFFF</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:colorAccent">@color/texto</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

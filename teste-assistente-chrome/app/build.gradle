@@ -1,0 +1,16 @@
+plugins { id "com.android.application" }
+android {
+    namespace "br.com.vertice.testechrome"
+    compileSdk 35
+    defaultConfig {
+        applicationId "br.com.vertice.testechrome"
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName "teste-1"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

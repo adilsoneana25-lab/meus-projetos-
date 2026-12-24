@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome_app">Teste Assistente Chrome</string>
+    <string name="descricao_servico">Abre sites no Chrome, tira print da página e fecha a aba que você pedir. Age somente no Chrome e não tem acesso à internet.</string>
+</resources>

@@ -2,7 +2,6 @@ package br.com.vertice.recorte;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.*;
@@ -35,7 +34,10 @@ public class TelaPrincipal extends Activity {
     private Abas.Aba selecaoAba;
     private LinearLayout baixo, escolha;
     private TextView escolhaTexto;
-    private Button salvarImagem;
+    private Button salvarImagem, sairEscolha;
+    private Runnable aoConcluir;
+    private Uri ultimaImagem;
+    private int imagensSalvas;
     private Button enviar;
     private LinearLayout faixa;
     private FrameLayout palco;
@@ -263,14 +265,9 @@ public class TelaPrincipal extends Activity {
 
     private void print(Comando.Modo modo, Runnable depois) {
         ocupado = true;
-        if (modo == Comando.Modo.ESCOLHER) {
-            new AlertDialog.Builder(this).setTitle("O que você quer salvar?")
-                    .setItems(new String[]{"Uma imagem do site", "A página inteira"},
-                            (d, i) -> print(i == 0 ? Comando.Modo.IMAGEM : Comando.Modo.PAGINA, depois))
-                    .setOnCancelListener(d -> ocupado = false).show();
-            return;
-        }
-        esperarPagina(modo, abas.atual, SystemClock.elapsedRealtime() + 15000, depois);
+        // Sem dizer o quê, vai direto para a imagem, que é o mais usado. A página inteira fica a um toque.
+        boolean imagem = modo == Comando.Modo.IMAGEM || modo == Comando.Modo.ESCOLHER;
+        esperarPagina(imagem ? Comando.Modo.IMAGEM : modo, abas.atual, SystemClock.elapsedRealtime() + (imagem ? 6000 : 15000), depois);
     }
 
     private void esperarPagina(Comando.Modo modo, Abas.Aba a, long limite, Runnable depois) {
@@ -278,7 +275,9 @@ public class TelaPrincipal extends Activity {
         Estado e = estados.get(w);
         if (w == null || a != abas.atual) { semPrint("Não tirei o print, porque o site saiu da tela."); return; }
         if (e == Estado.FALHOU) { ocupado = false; return; } // o aviso de "Tentar de novo" já está na tela
-        if (e != Estado.PRONTA && SystemClock.elapsedRealtime() < limite) {
+        // Para escolher uma imagem, não precisa esperar o site terminar de carregar tudo.
+        boolean serve = e == Estado.PRONTA || modo == Comando.Modo.IMAGEM && w.getProgress() >= 70;
+        if (!serve && SystemClock.elapsedRealtime() < limite) {
             h.postDelayed(() -> esperarPagina(modo, a, limite, depois), 300);
             return;
         }
@@ -288,7 +287,7 @@ public class TelaPrincipal extends Activity {
             if (!naTela(a, w)) semPrint("Não tirei o print, porque o site saiu da tela.");
             else if (modo == Comando.Modo.PAGINA) paginaInteira(a, w, depois);
             else copiarESalvar(w, new Rect(0, 0, w.getWidth(), w.getHeight()), a.dominio(), "tela", "Print de " + a.dominio() + " salvo", depois);
-        }, 1500);
+        }, modo == Comando.Modo.PAGINA ? 600 : 1500);
     }
 
     private boolean naTela(Abas.Aba a, WebView w) { return aberto && a == abas.atual && paginas.get(a) == w && w.getWidth() > 0; }
@@ -341,36 +340,61 @@ public class TelaPrincipal extends Activity {
     private void escolherImagem(Abas.Aba a, WebView w, Runnable depois) {
         esconderAviso();
         selecaoAba = a;
+        aoConcluir = depois;
+        imagensSalvas = 0;
         baixo.setVisibility(View.GONE);
         escolha.setVisibility(View.VISIBLE);
+        sairEscolha.setText("Cancelar");
         selecao = new Selecao(this, w, achou -> {
-            salvarImagem.setEnabled(achou != null);
-            salvarImagem.setAlpha(achou != null ? 1 : 0.4f);
-            escolhaTexto.setText(achou == null ? "Toque na imagem que você quer. Para achar outra, role a página."
-                    : achou ? "Se precisar, puxe os cantos para ajustar." : "Não achei o contorno sozinho. Puxe os cantos até a imagem.");
+            if (achou == null) semMarca(a, w, "Toque na imagem que você quer. Para achar outra, role a página.");
+            else {
+                escolhaTexto.setText(achou ? "Se precisar, puxe os cantos para ajustar." : "Não achei o contorno sozinho. Puxe os cantos até a imagem.");
+                salvarImagem.setText("Salvar imagem");
+                salvarImagem.setEnabled(true);
+                salvarImagem.setOnClickListener(v -> salvarSelecao(a, w));
+            }
         });
-        salvarImagem.setEnabled(false);
-        salvarImagem.setAlpha(0.4f);
-        escolhaTexto.setText("Toque na imagem que você quer. Para achar outra, role a página.");
-        salvarImagem.setOnClickListener(v -> {
-            Rect r = selecao.area();
-            if (r == null || r.width() < 8 || r.height() < 8) return;
-            salvarImagem.setEnabled(false);
-            selecao.setVisibility(View.INVISIBLE); // a marca não pode sair na foto
-            h.postDelayed(() -> {
-                if (selecao == null) return;
-                if (!naTela(a, w)) { fecharSelecao(); semPrint("Não tirei o print, porque o site saiu da tela."); return; }
-                Fotos.copiar(getWindow(), w, r, h, b -> {
-                    fecharSelecao();
-                    if (b == null) { semPrint("O print não saiu. Tente de novo."); return; }
-                    Fotos.salvar(this, b, Fotos.nome(a.dominio(), "imagem"), false, h, u -> {
-                        if (u == null) semPrint("Não consegui salvar a imagem. Veja se o celular tem espaço livre.");
-                        else salvo("Imagem de " + a.dominio() + " salva", u, depois);
-                    });
-                });
-            }, 250);
-        });
+        semMarca(a, w, "Toque na imagem que você quer. Para achar outra, role a página.");
         palco.addView(selecao, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** Enquanto nada está marcado, o botão principal oferece a página inteira. */
+    private void semMarca(Abas.Aba a, WebView w, String texto) {
+        escolhaTexto.setText(texto);
+        salvarImagem.setText("Página inteira");
+        salvarImagem.setEnabled(true);
+        salvarImagem.setOnClickListener(v -> {
+            Runnable depois = aoConcluir;
+            fecharSelecao();
+            h.postDelayed(() -> { if (naTela(a, w)) paginaInteira(a, w, depois); else semPrint("Não tirei o print, porque o site saiu da tela."); }, 300);
+        });
+    }
+
+    /** Salva e continua na escolha, para pegar várias imagens seguidas. */
+    private void salvarSelecao(Abas.Aba a, WebView w) {
+        Rect r = selecao.area();
+        if (r == null || r.width() < 8 || r.height() < 8) return;
+        Selecao s = selecao;
+        salvarImagem.setEnabled(false);
+        s.setVisibility(View.INVISIBLE); // a marca não pode sair na foto
+        h.postDelayed(() -> {
+            if (selecao != s) return;
+            if (!naTela(a, w)) { fecharSelecao(); semPrint("Não tirei o print, porque o site saiu da tela."); return; }
+            Fotos.copiar(getWindow(), w, r, h, b -> {
+                if (selecao != s) return;
+                s.limpar();
+                s.setVisibility(View.VISIBLE);
+                if (b == null) { escolhaTexto.setText("O print não saiu. Toque na imagem de novo."); return; }
+                Fotos.salvar(this, b, Fotos.nome(a.dominio(), "imagem"), false, h, u -> {
+                    if (selecao != s) return;
+                    if (u == null) { escolhaTexto.setText("Não consegui salvar. Veja se o celular tem espaço livre."); return; }
+                    ultimaImagem = u;
+                    imagensSalvas++;
+                    sairEscolha.setText("Concluir");
+                    if (s.vazia()) escolhaTexto.setText((imagensSalvas == 1 ? "Imagem salva" : imagensSalvas + " imagens salvas") + " em Referencias. Toque em outra ou conclua.");
+                });
+            });
+        }, 120);
     }
 
     private void fecharSelecao() {
@@ -378,10 +402,20 @@ public class TelaPrincipal extends Activity {
         palco.removeView(selecao);
         selecao = null;
         selecaoAba = null;
+        aoConcluir = null;
         escolha.setVisibility(View.GONE);
         baixo.setVisibility(View.VISIBLE);
     }
-    private void cancelarSelecao() { if (selecao != null) { fecharSelecao(); ocupado = false; } }
+
+    /** Cancelar, Concluir ou a tecla voltar. */
+    private void sairDaSelecao() {
+        if (selecao == null) return;
+        String dominio = selecaoAba.dominio();
+        Runnable depois = aoConcluir;
+        fecharSelecao();
+        if (imagensSalvas == 0) { ocupado = false; campo.setText(""); return; }
+        salvo(imagensSalvas == 1 ? "Imagem de " + dominio + " salva" : imagensSalvas + " imagens de " + dominio + " salvas", ultimaImagem, depois);
+    }
 
     private LinearLayout barraEscolha() {
         LinearLayout c = coluna();
@@ -392,7 +426,7 @@ public class TelaPrincipal extends Activity {
         escolhaTexto.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         c.addView(escolhaTexto);
         LinearLayout l = new LinearLayout(this);
-        l.addView(botao("Cancelar", false, this::cancelarSelecao), new LinearLayout.LayoutParams(0, dp(52), 1));
+        l.addView(sairEscolha = botao("Cancelar", false, this::sairDaSelecao), new LinearLayout.LayoutParams(0, dp(52), 1));
         salvarImagem = botao("Salvar imagem", true, () -> { });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52), 1.4f);
         p.setMarginStart(dp(8));
@@ -466,7 +500,7 @@ public class TelaPrincipal extends Activity {
     // ---------- desenho ----------
 
     private void desenhar() {
-        if (selecao != null && selecaoAba != abas.atual) cancelarSelecao();
+        if (selecao != null && selecaoAba != abas.atual) { fecharSelecao(); ocupado = false; }
         faixa.removeAllViews();
         for (Abas.Aba a : abas.lista) {
             boolean sim = a == abas.atual;
@@ -606,7 +640,7 @@ public class TelaPrincipal extends Activity {
     // ---------- ciclo de vida ----------
 
     @Override public void onBackPressed() {
-        if (selecao != null) { cancelarSelecao(); return; }
+        if (selecao != null) { sairDaSelecao(); return; }
         WebView w = abas.atual == null ? null : paginas.get(abas.atual);
         if (w != null && w.canGoBack()) w.goBack(); else moveTaskToBack(true);
     }

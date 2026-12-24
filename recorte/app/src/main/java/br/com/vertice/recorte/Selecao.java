@@ -60,6 +60,9 @@ final class Selecao extends View {
         return r.intersect(0, 0, getWidth(), getHeight()) ? r : null;
     }
 
+    boolean vazia() { return sel == null; }
+    void limpar() { marcar(null, null); }
+
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { if (sel != null && ow > 0) marcar(null, null); }
 
     private void marcar(RectF r, Boolean achou) { sel = r; invalidate(); mudou.accept(achou); }

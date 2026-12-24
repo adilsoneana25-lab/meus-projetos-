@@ -14,7 +14,7 @@
 
 **Etapas (uma aprovação em cada)**
 1. Instalar, abrir, trocar e fechar sites; abrir o Drive. Aprovada em 24/12/2026, instalou no celular dele.
-2. Print na galeria, pasta `Referencias`: o botão pergunta entre uma imagem do site (toca e ajusta os cantos) e a página inteira (sai em partes se for longa; até 30 telas); `print da tela` salva só o visível; microfone para falar o pedido (tela de voz do Android, sem permissão nova); pesquisa no Google por comando; abrir o Chrome, ou um site e uma pesquisa nele.
+2. Print na galeria, pasta `Referencias`: o botão vai direto para a escolha de imagens (toca, ajusta os cantos, salva várias seguidas) e, na mesma barra, oferece a página inteira (sai em partes se for longa; até 30 telas); `print da tela` salva só o visível; microfone para falar o pedido (tela de voz do Android, sem permissão nova); pesquisa no Google por comando; abrir o Chrome, ou um site e uma pesquisa nele.
 3. Referências por segmento: salvar o site da tela num segmento e abrir com `abre referências de pizzaria`.
 4. Tela Prints: por site, com anotação em cada um, compartilhar (inclusive para o Drive) e apagar com confirmação.
 5. Visual final, ícone e nome.

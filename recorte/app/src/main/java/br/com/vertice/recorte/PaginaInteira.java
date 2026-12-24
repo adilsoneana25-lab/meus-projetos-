@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.webkit.WebView;
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -24,10 +25,13 @@ final class PaginaInteira {
             + "document.querySelectorAll('body *').forEach(function(e){var p=getComputedStyle(e).position;"
             + "if((p==='fixed'||p==='sticky')&&!e.__rec){var r=e.getBoundingClientRect();"
             + "if(r.height>0&&r.height<innerHeight*0.35&&(p==='fixed'||r.top<=2)){e.__rec=1;"
-            + "window.__recorte.push([e,e.style.getPropertyValue('visibility'),e.style.getPropertyPriority('visibility')]);"
-            + "e.style.setProperty('visibility','hidden','important');}}});})()";
+            + "window.__recorte.push([e,e.getAttribute('style')]);"
+            + "e.style.setProperty('transition','none','important');e.style.setProperty('opacity','0','important');}}});})()";
+    /** Já carregaram as imagens que aparecem nesta tela? */
+    private static final String CARREGOU = "(function(){for(var i=0,a=document.images;i<a.length;i++){var r=a[i].getBoundingClientRect();"
+            + "if(r.width>1&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth&&!a[i].complete)return false;}return true;})()";
     private static final String DEVOLVER = "(function(){(window.__recorte||[]).forEach(function(a){delete a[0].__rec;"
-            + "if(a[1])a[0].style.setProperty('visibility',a[1],a[2]);else a[0].style.removeProperty('visibility');});window.__recorte=[];})()";
+            + "if(a[1]===null)a[0].removeAttribute('style');else a[0].setAttribute('style',a[1]);});window.__recorte=[];})()";
 
     private final Activity tela;
     private final WebView w;
@@ -55,10 +59,18 @@ final class PaginaInteira {
     private void passo(int y) {
         if (!podeSeguir.getAsBoolean()) { falhar("Parei o print, porque o site saiu da tela."); return; }
         w.scrollTo(0, y);
-        // Espera as imagens e animações que só aparecem quando a página chega nelas.
-        Runnable foto = () -> h.postDelayed(this::fotografar, telas == 0 ? 900 : 700);
+        Runnable foto = () -> esperarImagens(SystemClock.elapsedRealtime() + 1500);
         if (y == 0) foto.run();
-        else h.postDelayed(() -> { if (podeSeguir.getAsBoolean()) w.evaluateJavascript(ESCONDER, r -> foto.run()); else falhar("Parei o print, porque o site saiu da tela."); }, 150);
+        else h.postDelayed(() -> { if (podeSeguir.getAsBoolean()) w.evaluateJavascript(ESCONDER, r -> foto.run()); else falhar("Parei o print, porque o site saiu da tela."); }, 80);
+    }
+
+    /** Segue assim que as imagens da tela carregam, com uma folga para as animações de entrada. */
+    private void esperarImagens(long limite) {
+        if (!w.isAttachedToWindow()) { falhar("Parei o print, porque o site saiu da tela."); return; }
+        w.evaluateJavascript(CARREGOU, ok -> {
+            if ("true".equals(ok) || SystemClock.elapsedRealtime() > limite) h.postDelayed(this::fotografar, 350);
+            else h.postDelayed(() -> esperarImagens(limite), 120);
+        });
     }
 
     private void fotografar() {

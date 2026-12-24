@@ -70,7 +70,10 @@ final class Maos {
     /** Se o site engoliu alguma letra, coloca o texto inteiro de uma vez. */
     private static final String CONFERIR = BASE + "var a=ativo(),q=%s;if(!escreve(a))return false;if(a.value!==q){"
             + "Object.getOwnPropertyDescriptor(a.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(a,q);"
-            + "a.dispatchEvent(new Event('input',{bubbles:true}));}return true;" + FIM;
+            + "a.dispatchEvent(new Event('input',{bubbles:true}));return'mudou';}return true;" + FIM;
+    /** A busca saiu com só um pedaço da palavra? */
+    private static final String PELA_METADE = BASE + "var q=n(%s);return todos(document,[]).some(function(e){if(!escreve(e)||!vis(e)||!RX.test(sinais(e)))return false;"
+            + "var v=n(e.value);return v&&v!==q&&q.indexOf(v)===0;});" + FIM;
     private static final String ENVIAR = BASE + "var a=ativo();if(escreve(a)&&a.form&&a.value){a.form.requestSubmit?a.form.requestSubmit():a.form.submit();}" + FIM;
 
     // ---------- o dedo ----------
@@ -258,24 +261,31 @@ final class Maos {
 
     private void digitar(WebView w, String termo, Runnable outraVez, Runnable fim) {
         ouvinte.passo("Digitando “" + termo + "”");
-        js(w, LIMPAR, x -> letraNoSite(w, termo, 0, () -> js(w, String.format(Locale.ROOT, CONFERIR, JSONObject.quote(termo)), ok -> {
-            if (!ok.equals("true")) {
-                if (outraVez != null) outraVez.run(); else falhar("Não consegui digitar na busca deste site.");
-                return;
-            }
-            depois(400, () -> {
+        js(w, LIMPAR, x -> letraNoSite(w, termo, 0, () -> conferir(w, termo, 0, () -> {
+            if (outraVez != null) outraVez.run(); else falhar("Não consegui digitar na busca deste site.");
+        }, () -> {
+            if (sumiu(w)) return;
+            String antes = String.valueOf(w.getUrl());
+            w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+            w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+            depois(1500, () -> {
                 if (sumiu(w)) return;
-                String antes = String.valueOf(w.getUrl());
-                w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
-                w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
-                depois(1500, () -> {
-                    if (sumiu(w)) return;
-                    if (antes.equals(w.getUrl()) && !carregando.test(w)) w.evaluateJavascript(ENVIAR, null);
-                    tela.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(w.getWindowToken(), 0);
-                    esperarSite(w, fim);
-                });
+                if (antes.equals(w.getUrl()) && !carregando.test(w)) w.evaluateJavascript(ENVIAR, null);
+                tela.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(w.getWindowToken(), 0);
+                esperarSite(w, () -> js(w, String.format(Locale.ROOT, PELA_METADE, JSONObject.quote(termo)), m -> {
+                    if (m.equals("true") && outraVez != null) outraVez.run(); else depois(1200, fim);
+                }));
             });
         })));
+    }
+
+    /** Alguns sites já buscam enquanto a pessoa digita e apagam letras. Só segue quando a palavra fica inteira. */
+    private void conferir(WebView w, String termo, int vez, Runnable perdeu, Runnable certo) {
+        depois(vez == 0 ? 300 : 800, () -> js(w, String.format(Locale.ROOT, CONFERIR, JSONObject.quote(termo)), ok -> {
+            if (ok.equals("true") && vez > 0) certo.run();
+            else if (ok.equals("false") || vez > 5) perdeu.run();
+            else conferir(w, termo, vez + 1, perdeu, certo);
+        }));
     }
     private void letraNoSite(WebView w, String t, int i, Runnable fim) {
         if (i >= t.length()) { fim.run(); return; }

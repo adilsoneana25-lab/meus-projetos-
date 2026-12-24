@@ -55,16 +55,16 @@ sleep 6; pedir "print da imagem" 3; tocar 'text="Cancelar"'; ver "cancela" 'text
 pedir "print da imagem" 3; adb shell input keyevent 4; sleep 2; ver "voltar cancela" 'text="Print"' "Toque na imagem"
 pedir "fecha"; pedir "abre example.com" 6
 elif [ "$1" = 4 ]; then
-fim() { for t in $(seq 1 45); do tela | grep -q 'text="Parar"' || break; sleep 1; done; sleep 1; }
+fim() { n=0; for t in $(seq 1 45); do x=$(tela); if [ -n "$x" ] && ! echo "$x" | grep -q 'text="Parar"'; then n=$((n+1)); [ $n = 2 ] && break; else n=0; fi; sleep 1; done; }
 abrir
 adb shell input tap $(ponto 'class="android.widget.EditText"'); sleep 1; adb shell input text "entra%sem%spt.wikipedia.org%se%sprocura%spizza"; sleep 1; adb shell input keyevent 66
 sleep 2; foto dedo1; sleep 9; foto dedo3; sleep 3; foto dedo4; fim; foto wiki; ver "procura na Wikipédia" 'izza' 'Não achei'; ver "campo limpo no fim" 'text="Print"' 'text="Parar"'
 pedir "sobe ate o topo" 1; fim; pedir "volta" 1; fim; foto voltou; ver "volta a página" 'Site pt.wikipedia.org, na tela'
 pedir "toca em xyzxyz" 1; fim; ver "avisa que não achou" "Não achei"
 adb shell input tap $(ponto 'text="Ok"'); pedir "fecha todos"
-pedir "entra na natura" 3; ver "mostra o Parar" 'text="Parar"'; adb shell input tap $(ponto 'text="Parar"'); sleep 1; ver "para quando pede" 'Parei|text="Enviar"|text="Print"' 'text="Parar"'; pedir "fecha todos"
-pedir "entra na natura e procura perfume" 14; foto dedo2; fim; foto natura; ver "procura na Natura" 'Site natura.com.br, na tela' 'Não achei|na frente|Não consegui'
-pedir "fecha todos"; pedir "entra na apple e procura ipad" 1; fim; foto appleb; ver "procura na Apple" 'Site apple.com, na tela' 'Não achei|na frente|Não consegui'
+pedir "entra na apple e procura ipad" 0; ver "mostra o Parar" 'text="Parar"'; adb shell input tap $(ponto 'text="Parar"'); sleep 1; ver "para quando pede" 'Parei|text="Enviar"|text="Print"' 'text="Parar"'; pedir "fecha todos"
+pedir "entra na natura e procura perfume" 14; foto dedo2; fim; foto natura; ver "procura na Natura" 'text="[^"]*perfume' 'Não achei|na frente|Não consegui'
+pedir "fecha todos"; pedir "entra na apple e procura ipad" 1; fim; foto appleb; ver "procura na Apple" 'text="[^"]*iPad' 'Não achei|na frente|Não consegui'
 pedir "fecha todos"; pedir "entra em debian.org e toca em Why Debian e rola ate o fim" 1; fim; foto tocou; ver "toca no link" 'Site debian.org, na tela' 'Não achei|na frente|Não consegui'
 elif [ "$1" = 3 ]; then
 abrir; foto vazio
